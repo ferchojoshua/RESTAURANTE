@@ -1,0 +1,37 @@
+==================================================
+   INSTRUCCIONES PARA EL CLIENTE - AGENTE DE IMPRESIÓN
+==================================================
+
+🎯 PROPÓSITO:
+Este agente permite que las órdenes enviadas desde celulares 
+se impriman automáticamente en las impresoras de su PC.
+
+📋 PASOS PARA USAR:
+
+1. EJECUTAR EL AGENTE:
+   - Ir a la carpeta donde está este archivo
+   - Hacer doble clic en "start_print_agent.bat"
+
+2. INGRESAR CREDENCIALES:
+   - Usuario: Su email de administrador del sistema
+   - Contraseña: Su contraseña del sistema de restaurante
+   - Marcar "s" para guardar credenciales (opcional)
+
+3. MANTENER ABIERTO:
+   - Dejar la ventana abierta mientras trabaja
+   - El agente consultará automáticamente por órdenes nuevas
+   - Las imprimirá en las impresoras configuradas
+
+4. DETENER EL AGENTE:
+   - Presionar Ctrl+C en la ventana
+   - O cerrar la ventana
+
+⚠️ IMPORTANTE:
+- Mantener las impresoras encendidas
+- Mantener la PC conectada a internet
+- Ejecutar el agente al inicio del día de trabajo
+
+🆘 SOPORTE:
+Si tiene problemas, contactar al equipo de desarrollo.
+
+==================================================

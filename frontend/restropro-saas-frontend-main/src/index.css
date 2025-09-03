@@ -1,0 +1,281 @@
+/* @import url('https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700;1,900&display=swap'); */
+@import url('https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+    --background: #fff;
+    --foreground: #000;
+    --restro-green-light: #ECF1EB;
+    --restro-green: #70B56A;
+    --restro-green-10: #70b56a18;
+    --restro-border-green: #DCE7DB;
+    --restro-text: #6b7280;
+    --restro-gray: #f3f4f6;
+    --restro-ring: #000;
+    --restro-bg-gray: #f3f4f6;
+    --restro-card-bg: #f3f4f6;
+    --restro-button-hover: #e5e6e8;
+    --restro-green-button-hover: #629c5d;
+    --restro-red: #f87171;
+    --restro-red-hover: #fee2e2;
+    --restro-yellow: #f4d6a1;
+    --restro-bg-yellow: #a23ca6;
+    --restro-yellow-hover: #e1920a;
+    --restro-checkbox: #e5e6e8;
+
+    --restro-green-dark: #243922;
+    --restro-border-green-light: #dce7db;
+    --restro-superadmin-widget-bg: #bedc74;
+    --restro-superadmin-text-green: #387f39;
+    --restro-superadmin-text-black: #444444;
+
+    --scroll-wrapper-start: rgba(255, 255, 255, 1);
+    --scroll-wrapper-end: rgba(255, 255, 255, 0);
+}
+
+.dark {
+    --background: #000;
+    --foreground: #fff;
+    --restro-green-light: #121212;
+    --restro-green: #2e7746;
+    --restro-green-10: #2e774625;
+    --restro-border-green: #333333;
+    --restro-text: #F0F0F0;
+    --restro-gray: #232323;
+    --restro-ring: #888;
+    --restro-bg-gray: #242526;
+    --restro-card-bg: #121212;
+    --restro-button-hover: #353535;
+    --restro-green-button-hover: #205331;
+    --restro-red: #dc2626;
+    --restro-red-hover: #fecaca;
+    --restro-yellow: #f0a523;
+    --restro-bg-yellow: #fef9c3;
+    --restro-yellow-hover: #dbb743;
+    --restro-checkbox: #242526;
+
+    --restro-green-dark: #333333;
+    --restro-border-green-light: #222222;
+    --restro-superadmin-widget-bg: #bedc74;
+    --restro-superadmin-text-green: #387f39;
+    --restro-superadmin-text-black: #444444;
+
+    --scroll-wrapper-start: rgba(0, 0, 0, 1);
+    --scroll-wrapper-end: rgba(0, 0, 0, 0);
+}
+
+/* Light Mode (default styles) */
+::-webkit-scrollbar {
+    width: 1px;
+    height: 1px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #88888888;
+    border-radius: 100px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #989898;
+}
+
+/* Left Gradient Overlay */
+.custom-scroll-wrapper {
+    position: relative;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    /* Smooth scrolling on iOS */
+}
+
+/* Right Gradient Overlay */
+.custom-scroll-wrapper::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 50px;
+    /* Width of the gradient overlay */
+    height: 100%;
+    background: linear-gradient(to left, var(--scroll-wrapper-start), var(--scroll-wrapper-end));
+    /* Adjust color as needed */
+    z-index: 2;
+    /* Keep it above content */
+    pointer-events: none;
+    /* Ensure it doesn't block interactions */
+}
+
+
+@layer base {
+    html {
+        font-family: 'Nunito', sans-serif;
+        font-optical-sizing: auto;
+    }
+}
+
+.outline-text {
+    text-shadow:
+        1px 1px 0 #000,
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000;
+}
+
+/* ===== ESTILOS PARA IMPRESIÓN TÉRMICA POS-58 ===== */
+@media print {
+    /* Configuración específica para impresoras térmicas */
+    * {
+        margin: 0 !important;
+        padding: 0 !important;
+        box-sizing: border-box !important;
+    }
+    
+    body {
+        width: 58mm !important;
+        max-width: 58mm !important;
+        font-family: 'Courier New', monospace !important;
+        font-size: 10px !important;
+        line-height: 1.2 !important;
+        color: black !important;
+        background: white !important;
+    }
+    
+    /* Ocultar elementos innecesarios en impresión */
+    .no-print, 
+    button, 
+    .btn, 
+    .modal,
+    .sidebar,
+    .navbar {
+        display: none !important;
+    }
+    
+    /* Configuración para papel térmico */
+    .receipt-container {
+        width: 58mm !important;
+        max-width: 58mm !important;
+        padding: 2mm !important;
+        margin: 0 !important;
+    }
+    
+    /* Headers y títulos */
+    h1, h2, h3 {
+        font-weight: bold !important;
+        text-align: center !important;
+        margin: 1mm 0 !important;
+    }
+    
+    /* Tablas optimizadas para térmica */
+    table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 9px !important;
+    }
+    
+    th, td {
+        padding: 1mm !important;
+        text-align: left !important;
+        border-bottom: 1px dotted #000 !important;
+    }
+    
+    /* Líneas separadoras */
+    .separator {
+        border-top: 1px dashed #000 !important;
+        margin: 2mm 0 !important;
+    }
+    
+    /* Totales destacados */
+    .total-row {
+        font-weight: bold !important;
+        border-top: 2px solid #000 !important;
+        font-size: 11px !important;
+    }
+    
+    /* Información de la tienda */
+    .store-info {
+        text-align: center !important;
+        font-size: 9px !important;
+        margin-bottom: 2mm !important;
+    }
+    
+    /* Información de la transacción */
+    .transaction-info {
+        font-size: 8px !important;
+        margin: 1mm 0 !important;
+    }
+    
+    /* Productos */
+    .product-item {
+        margin: 1mm 0 !important;
+        font-size: 9px !important;
+    }
+    
+    .product-name {
+        font-weight: bold !important;
+    }
+    
+    .product-variant {
+        font-size: 8px !important;
+        color: #666 !important;
+        margin-left: 2mm !important;
+    }
+    
+    .product-addons {
+        font-size: 8px !important;
+        color: #666 !important;
+        margin-left: 2mm !important;
+    }
+    
+    /* Pie de página */
+    .footer {
+        text-align: center !important;
+        font-size: 8px !important;
+        margin-top: 3mm !important;
+        border-top: 1px dashed #000 !important;
+        padding-top: 2mm !important;
+    }
+    
+    /* QR Code y códigos de barras */
+    .qr-code {
+        text-align: center !important;
+        margin: 2mm 0 !important;
+    }
+    
+    .qr-code img {
+        max-width: 20mm !important;
+        height: auto !important;
+    }
+    
+    /* Espaciado específico para térmica */
+    .thermal-spacing {
+        margin: 1mm 0 !important;
+    }
+    
+    /* Alineación de precios */
+    .price {
+        text-align: right !important;
+        font-family: 'Courier New', monospace !important;
+    }
+    
+    .quantity {
+        text-align: center !important;
+        font-family: 'Courier New', monospace !important;
+    }
+    
+    /* Configuración para evitar cortes */
+    .page-break {
+        page-break-before: always !important;
+    }
+    
+    /* Optimización para impresoras térmicas específicas */
+    @page {
+        size: 58mm auto !important;
+        margin: 0 !important;
+    }
+}

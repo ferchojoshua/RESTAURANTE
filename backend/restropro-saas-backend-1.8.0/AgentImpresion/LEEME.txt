@@ -1,0 +1,36 @@
+========================================
+   AGENTE DE IMPRESION - RESTAURANTE
+========================================
+
+🎯 QUE HACE ESTE PROGRAMA:
+- Permite que las órdenes desde celulares se impriman automáticamente
+- Conecta su PC (donde están las impresoras) con el sistema del restaurante
+- Funciona en segundo plano sin interferir con su trabajo
+
+📋 PASOS PARA INSTALAR:
+
+1. INSTALAR NODE.JS (si no lo tiene):
+   - Ir a: https://nodejs.org/
+   - Descargar versión LTS
+   - Instalar (siguiente, siguiente, instalar)
+   - Reiniciar la PC
+
+2. INSTALAR EL AGENTE:
+   - ¡YA NO ES NECESARIO! El agente usa solo módulos nativos
+   - No requiere instalación de dependencias adicionales
+
+3. EJECUTAR EL AGENTE:
+   - Hacer doble clic en "start_print_agent.bat"
+   - ¡NO PIDE CREDENCIALES! Funciona automáticamente
+   - Dejar la ventana abierta
+
+⚠️ IMPORTANTE:
+- Ejecutar al inicio de cada día de trabajo
+- Mantener las impresoras encendidas
+- No cerrar la ventana negra que aparece
+
+🆘 SI TIENE PROBLEMAS:
+- Contactar al equipo de soporte técnico
+- Enviar captura de pantalla del error
+
+========================================

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gradGreen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7AD48C" stop-opacity="0.25"/>
+      <stop offset="60%" stop-color="#49B36C" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#2F8E4F" stop-opacity="0.45"/>
+    </linearGradient>
+    <radialGradient id="radialSoft" cx="65%" cy="70%" r="70%">
+      <stop offset="0%" stop-color="#2F8E4F" stop-opacity="0.25"/>
+      <stop offset="70%" stop-color="#1E2A22" stop-opacity="0.0"/>
+      <stop offset="100%" stop-color="#1E2A22" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blurStrong" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="80" />
+    </filter>
+    <filter id="blurSoft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="40" />
+    </filter>
+    <clipPath id="clipFull">
+      <rect width="1024" height="1024" rx="0" ry="0" />
+    </clipPath>
+  </defs>
+
+  <!-- Fondo radial suave que se desvanece hacia el borde -->
+  <rect width="1024" height="1024" fill="url(#radialSoft)" />
+
+  <!-- Blobs y círculos al fondo (zona inferior derecha) -->
+  <g clip-path="url(#clipFull)">
+    <circle cx="880" cy="840" r="380" fill="url(#gradGreen)" filter="url(#blurStrong)" />
+    <circle cx="960" cy="520" r="260" fill="#49B36C" opacity="0.25" filter="url(#blurSoft)" />
+    <circle cx="720" cy="960" r="280" fill="#7AD48C" opacity="0.18" filter="url(#blurSoft)" />
+
+    <!-- Blob orgánico -->
+    <path d="M860 700c120 40 160 160 60 220s-220-10-240-90 60-170 180-130z"
+          fill="#2F8E4F" opacity="0.22" filter="url(#blurSoft)" />
+  </g>
+</svg>
+<svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_121_84)">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M100 200C155.228 200 200 155.228 200 100C200 44.7715 155.228 0 100 0C44.7715 0 0 44.7715 0 100C0 155.228 44.7715 200 100 200ZM131.772 172.182C166.057 172.182 193.851 144.388 193.851 110.103C193.851 75.8172 166.057 48.0234 131.772 48.0234C97.4863 48.0234 69.6926 75.8172 69.6926 110.103C69.6926 144.388 97.4863 172.182 131.772 172.182Z" fill="#70B56A"/>
+</g>
+<defs>
+<clipPath id="clip0_121_84">
+<rect width="200" height="200" fill="white"/>
+</clipPath>
+</defs>
+</svg>

@@ -1,0 +1,16 @@
+{
+  "name": "agente-impresion-restaurante",
+  "version": "1.0.0",
+  "description": "Agente de impresión local para sistema de restaurante",
+  "main": "print_agent.js",
+  "scripts": {
+    "start": "node print_agent.js",
+    "install-deps": "npm install node-fetch@2"
+  },
+  "dependencies": {
+    "node-fetch": "^2.7.0"
+  },
+  "keywords": ["impresion", "restaurante", "pos"],
+  "author": "Sistema Restaurante",
+  "license": "ISC"
+}
