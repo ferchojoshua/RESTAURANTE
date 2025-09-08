@@ -14,25 +14,26 @@ const {
     markPrintJobFailed
 } = require("../controllers/printer_routing.controller");
 
-// Aplicar middleware de autenticación
-router.use(isLoggedIn);
-router.use(isAuthenticated);
+// Rutas públicas para el agente de impresión (requieren tenant_id en query)
+router.get("/agent/jobs/pending", getPendingPrintJobs);
+router.put("/agent/jobs/:jobId/complete", markPrintJobCompleted);
+router.put("/agent/jobs/:jobId/failed", markPrintJobFailed);
 
-// Gestión de estaciones de impresión
-router.get("/stations", getPrinterStations);
-router.post("/stations", createPrinterStation);
-router.put("/stations/:stationId", updatePrinterStation);
-router.delete("/stations/:stationId", deletePrinterStation);
+// Gestión de estaciones de impresión (requieren autenticación completa)
+router.get("/stations", isLoggedIn, isAuthenticated, getPrinterStations);
+router.post("/stations", isLoggedIn, isAuthenticated, createPrinterStation);
+router.put("/stations/:stationId", isLoggedIn, isAuthenticated, updatePrinterStation);
+router.delete("/stations/:stationId", isLoggedIn, isAuthenticated, deletePrinterStation);
 
-// Gestión de asignaciones de categorías
-router.get("/assignments", getCategoryAssignments);
-router.post("/assignments", setCategoryAssignment);
-router.delete("/assignments/:categoryId", removeCategoryAssignment);
+// Gestión de asignaciones de categorías (requieren autenticación completa)
+router.get("/assignments", isLoggedIn, isAuthenticated, getCategoryAssignments);
+router.post("/assignments", isLoggedIn, isAuthenticated, setCategoryAssignment);
+router.delete("/assignments/:categoryId", isLoggedIn, isAuthenticated, removeCategoryAssignment);
 
-// Gestión de trabajos de impresión
-router.post("/jobs/create", createPrintJobsForOrder);
-router.get("/jobs/pending", getPendingPrintJobs);
-router.put("/jobs/:jobId/complete", markPrintJobCompleted);
-router.put("/jobs/:jobId/failed", markPrintJobFailed);
+// Gestión de trabajos de impresión (requieren autenticación completa)
+router.post("/jobs/create", isLoggedIn, isAuthenticated, createPrintJobsForOrder);
+router.get("/jobs/pending", isLoggedIn, isAuthenticated, getPendingPrintJobs);
+router.put("/jobs/:jobId/complete", isLoggedIn, isAuthenticated, markPrintJobCompleted);
+router.put("/jobs/:jobId/failed", isLoggedIn, isAuthenticated, markPrintJobFailed);
 
 module.exports = router;

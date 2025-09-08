@@ -55,7 +55,7 @@ export async function addCashTransaction(sessionId, transactionType, amount, pay
 
 export async function getSessionReport(sessionId) {
     try {
-        const response = await ApiClient.get(`/api/v1/cash-register/report/${sessionId}`);
+        const response = await ApiClient.get(`${API}/cash-register/report/${sessionId}`);
         return response;
     } catch (error) {
         throw error;
@@ -64,7 +64,7 @@ export async function getSessionReport(sessionId) {
 
 export async function getSessionsHistory(limit = 50, offset = 0) {
     try {
-        const response = await ApiClient.get(`/api/v1/cash-register/history?limit=${limit}&offset=${offset}`);
+        const response = await ApiClient.get(`${API}/cash-register/history?limit=${limit}&offset=${offset}`);
         return response;
     } catch (error) {
         throw error;
@@ -73,7 +73,7 @@ export async function getSessionsHistory(limit = 50, offset = 0) {
 
 export async function calculateExpectedBalance(sessionId) {
     try {
-        const response = await ApiClient.get(`/api/v1/cash-register/calculate/${sessionId}`);
+        const response = await ApiClient.get(`${API}/cash-register/calculate/${sessionId}`);
         return response;
     } catch (error) {
         throw error;

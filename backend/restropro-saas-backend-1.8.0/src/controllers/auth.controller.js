@@ -23,13 +23,15 @@ exports.signIn = async (req, res) => {
         const result = await signInDB(username, password);
 
         if(result) {
-            // set cookie
+            // IMPORTANTE: Configuración de cookies que cambia entre desarrollo y producción
+            // En producción: sameSite='lax', secure=true (requiere HTTPS)
+            // En desarrollo: sameSite='none', secure=false (permite HTTP)
             const cookieOptions = {
                 expires: new Date(Date.now() + parseInt(CONFIG.COOKIE_EXPIRY)),
                 httpOnly: true,
-                domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-                sameSite: false,
-                secure: process.env.NODE_ENV == "production",
+                sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'lax', // CAMBIO PARA DESARROLLO
+                secure: process.env.NODE_ENV === "production", // CAMBIO PRODUCCIÓN
+                domain: process.env.NODE_ENV === "production" ? CONFIG.FRONTEND_DOMAIN_COOKIE : undefined,
                 path: "/"
             };
 
@@ -37,9 +39,9 @@ exports.signIn = async (req, res) => {
             const cookieRefreshTokenOptions = {
                 expires: refreshTokenExpiry,
                 httpOnly: true,
-                domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-                sameSite: false,
-                secure: process.env.NODE_ENV == "production",
+                sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'lax', // CAMBIO PARA DESARROLLO
+                secure: process.env.NODE_ENV === "production", // CAMBIO PRODUCCIÓN
+                domain: process.env.NODE_ENV === "production" ? CONFIG.FRONTEND_DOMAIN_COOKIE : undefined,
                 path: "/"
             };
 
@@ -60,9 +62,9 @@ exports.signIn = async (req, res) => {
             res.cookie('refreshToken', refreshToken, cookieRefreshTokenOptions);
             res.cookie('restroprosaas__authenticated', true, {
                 expires: new Date(Date.now() + parseInt(CONFIG.COOKIE_EXPIRY_REFRESH)),
-                domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-                sameSite: false,
-                secure: process.env.NODE_ENV == "production",
+                sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'lax', // CAMBIO PARA DESARROLLO
+                secure: process.env.NODE_ENV === "production", // CAMBIO PRODUCCIÓN
+                domain: process.env.NODE_ENV === "production" ? CONFIG.FRONTEND_DOMAIN_COOKIE : undefined,
                 path: "/"
             })
 
@@ -149,24 +151,21 @@ exports.signOut = async (req, res) => {
         res.clearCookie('accessToken', {
             expires: new Date(Date.now() ),
             httpOnly: true,
-            domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-            sameSite: false,
-            secure: process.env.NODE_ENV == "production",
+            sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'none',
+            secure: process.env.NODE_ENV === "production",
             path: "/"
         });
         res.clearCookie('refreshToken', {
             expires: new Date(Date.now()),
             httpOnly: true,
-            domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-            sameSite: false,
-            secure: process.env.NODE_ENV == "production",
+            sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'none',
+            secure: process.env.NODE_ENV === "production",
             path: "/"
         });
         res.clearCookie('restroprosaas__authenticated', {
             expires: new Date(Date.now()),
-            domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-            sameSite: false,
-            secure: process.env.NODE_ENV == "production",
+            sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'none',
+            secure: process.env.NODE_ENV === "production",
             path: "/"
         });
 
@@ -201,9 +200,8 @@ exports.getNewAccessToken = async (req, res) => {
             const cookieOptions = {
                 expires: new Date(Date.now() + parseInt(CONFIG.COOKIE_EXPIRY)),
                 httpOnly: true,
-                domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-                sameSite: false,
-                secure: process.env.NODE_ENV == "production",
+                sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'none',
+                secure: process.env.NODE_ENV === "production",
                 path: "/"
             };
             const u = await getUserDB(user.username, user.tenant_id);
@@ -227,26 +225,23 @@ exports.getNewAccessToken = async (req, res) => {
             });
         } else {
             res.clearCookie('accessToken', {
-                expires: new Date(Date.now() ),
+                expires: new Date(Date.now()),
                 httpOnly: true,
-                domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-                sameSite: false,
-                secure: process.env.NODE_ENV == "production",
+                sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'none',
+                secure: process.env.NODE_ENV === "production",
                 path: "/"
             });
             res.clearCookie('refreshToken', {
                 expires: new Date(Date.now()),
                 httpOnly: true,
-                domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-                sameSite: false,
-                secure: process.env.NODE_ENV == "production",
+                sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'none',
+                secure: process.env.NODE_ENV === "production",
                 path: "/"
             });
             res.clearCookie('restroprosaas__authenticated', {
                 expires: new Date(Date.now()),
-                domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-                sameSite: false,
-                secure: process.env.NODE_ENV == "production",
+                sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'none',
+                secure: process.env.NODE_ENV === "production",
                 path: "/"
             });
             return res.status(401).json({
@@ -448,7 +443,7 @@ exports.cancelSubscription = async (req, res) => {
             expires: new Date(Date.now() + parseInt(CONFIG.COOKIE_EXPIRY)),
             httpOnly: true,
             domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-            sameSite: false,
+            sameSite: 'lax',
             secure: process.env.NODE_ENV == "production",
             path: "/"
         };

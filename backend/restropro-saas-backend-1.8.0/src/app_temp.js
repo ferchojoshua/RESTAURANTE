@@ -34,12 +34,20 @@ const usbPrinterRoutes = require("./routes/usb_printer.routes");
 
 // COMENTADO TEMPORALMENTE PARA ESTABILIZAR SERVIDOR
 // const cashRegisterRoutes = require("./routes/cash_register.routes");
-// const splitBillRoutes = require("./routes/split_bill.routes");
-// const printerRoutingRoutes = require("./routes/printer_routing.routes");
+const splitBillRoutes = require("./routes/split_bill.routes");
+const printerRoutingRoutes = require("./routes/printer_routing.routes");
+const printerAgentRoutes = require("./routes/printer_agent.routes");
 // routes import
 
 
 const app = express();
+
+app.use(cookieParser());
+app.use(i18n.init);
+
+// Configurar el middleware express.Router() antes de los otros middlewares
+const router = express.Router();
+app.use('/api/v1', router);
 
 /**
  * Middlewares
@@ -84,14 +92,12 @@ var corsOptions = {
 i18n.configure({
   locales: LANGUAGES,
   directory: path.join(__dirname, '../translations' , 'locales'),
-  defaultLocale: 'en',
+  defaultLocale: 'es',
   cookie: 'lang',
   queryParameter: 'lang',
 });
 
 app.use(cors(corsOptions));
-app.use(cookieParser());
-app.use(i18n.init);
 app.use(userAgent.express());
 app.use('/api/v1/auth/stripe-webhook', express.raw({ type: 'application/json' }));
 app.use(express.json());
@@ -111,74 +117,43 @@ app.use(morgan("tiny"));
 
 
 // routes
-app.use("/api/v1/auth", authRoutes);
-app.use("/api/v1/settings", settingsRoutes);
-app.use("/api/v1/customers", customerRoutes);
-app.use("/api/v1/reservations", reservationRoutes);
-app.use("/api/v1/users", userRoutes);
-app.use("/api/v1/menu-items", menuItemRoutes);
-app.use("/api/v1/pos", posRoutes);
-app.use("/api/v1/kitchen", kitchenRoutes);
-app.use("/api/v1/orders", ordersRoutes);
-app.use("/api/v1/invoices", invoiceRoutes);
-app.use("/api/v1/dashboard", dashboardRoutes);
-app.use("/api/v1/reports", reportsRoutes);
-app.use("/api/v1/qrmenu", qrMenuRoutes);
-app.use("/api/v1/feedback", feedbackRoutes);
-app.use("/api/v1/superadmin", superAdminRoutes);
-app.use("/api/v1/inventory", inventoryRoutes);
-app.use("/api/v1/usb-printer", usbPrinterRoutes);
+router.use("/auth", authRoutes);
+router.use("/settings", settingsRoutes);
+router.use("/customers", customerRoutes);
+router.use("/reservations", reservationRoutes);
+router.use("/users", userRoutes);
+router.use("/menu-items", menuItemRoutes);
+router.use("/pos", posRoutes);
+router.use("/kitchen", kitchenRoutes);
+router.use("/orders", ordersRoutes);
+router.use("/invoices", invoiceRoutes);
+router.use("/dashboard", dashboardRoutes);
+router.use("/reports", reportsRoutes);
+router.use("/qrmenu", qrMenuRoutes);
+router.use("/feedback", feedbackRoutes);
+router.use("/superadmin", superAdminRoutes);
+router.use("/inventory", inventoryRoutes);
+router.use("/usb-printer", usbPrinterRoutes);
 
 // COMENTADO TEMPORALMENTE PARA ESTABILIZAR SERVIDOR
-// app.use("/api/v1/cash-register", cashRegisterRoutes);
-// app.use("/api/v1/split-bill", splitBillRoutes);
-// app.use("/api/v1/printer-routing", printerRoutingRoutes);
+// router.use("/cash-register", cashRegisterRoutes);
+router.use("/split-bill", splitBillRoutes);
+router.use("/printer-routing", printerRoutingRoutes);
+router.use("/printer-agent", printerAgentRoutes);
 // routes
 
-// Endpoints mínimos temporales para evitar 404 en el frontend
-app.get("/api/v1/printer-routing/assignments", (req, res) => {
-  const { getMySqlPromiseConnection } = require("./config/mysql.db");
-  (async () => {
-    try {
-      const conn = await getMySqlPromiseConnection();
-      try {
-        // Traer categorías activas y cualquier asignación guardada
-        const [categories] = await conn.query(
-          "SELECT id, name FROM categories WHERE is_active = 1 ORDER BY name ASC"
-        );
-        const [assignments] = await conn.query(
-          "SELECT category_id, station_id FROM category_printer_assignments"
-        );
-        return res.status(200).json({ success: true, categories, assignments });
-      } finally {
-        conn.release();
-      }
-    } catch (e) {
-      console.error(e);
-      return res.status(200).json({ success: true, categories: [], assignments: [] });
-    }
-  })();
+// Endpoint de salud en /api/v1/health (dentro del router con prefijo /api/v1)
+router.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok", uptime: process.uptime(), timestamp: Date.now() });
 });
 
-app.get("/api/v1/printer-routing/stations", (req, res) => {
-  const { getMySqlPromiseConnection } = require("./config/mysql.db");
-  (async () => {
-    try {
-      const conn = await getMySqlPromiseConnection();
-      try {
-        const [stations] = await conn.query(
-          "SELECT id, station_name, station_type, connection_type, usb_printer_name, is_active FROM printer_stations ORDER BY id ASC"
-        );
-        return res.status(200).json({ success: true, stations });
-      } finally {
-        conn.release();
-      }
-    } catch (e) {
-      console.error(e);
-      return res.status(200).json({ success: true, stations: [] });
-    }
-  })();
+// Endpoint de salud adicional directo en /api/health para compatibilidad con Nginx/monitores
+app.get("/api/health", (req, res) => {
+  res.status(200).json({ status: "ok", uptime: process.uptime(), timestamp: Date.now() });
 });
+
+// Endpoints mínimos temporales para evitar 404 en el frontend
+// Endpoints temporales eliminados: ahora cubiertos por /api/v1/printer-routing mediante printerRoutingRoutes.
 
 app.get("/", (req, res)=>{
   res.send("⚡️ API Temporal - Nuevas funciones en desarrollo");

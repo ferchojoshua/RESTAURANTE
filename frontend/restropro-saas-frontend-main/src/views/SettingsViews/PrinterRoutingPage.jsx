@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Page from "../../components/Page";
+import AuthStatusNotification from "../../components/AuthStatusNotification";
 import {
   IconDeviceDesktop,
   IconPlus,
@@ -9,7 +10,11 @@ import {
   IconX,
   IconEdit,
   IconUsb,
-  IconNetwork
+  IconNetwork,
+  IconRefresh,
+  IconPlayerPlay,
+  IconPlayerStop,
+  IconSettings
 } from "@tabler/icons-react";
 import { iconStroke } from "../../config/config";
 import { toast } from "react-hot-toast";
@@ -24,9 +29,17 @@ import {
 } from "../../controllers/printer_routing.controller";
 import { detectUSBPrinters, listAllPrinters } from "../../controllers/usb_printer.controller";
 import { useCategories } from "../../controllers/settings.controller";
+import {
+  handleSyncWithToast,
+  handleAutoSyncToggle,
+  getSyncStatus
+} from "../../controllers/printer_sync.controller";
+import { checkAuthenticationStatus } from "../../helpers/AuthStatus";
+import { useNavigate } from "react-router-dom";
 
 export default function PrinterRoutingPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { data: categoriesData, isLoading: categoriesLoading } = useCategories();
 
   const [state, setState] = useState({
@@ -38,6 +51,12 @@ export default function PrinterRoutingPage() {
     lastUSBDetection: null,
     showStationModal: false,
     editingStation: null,
+    // Estado para sincronización automática
+    autoSyncEnabled: false,
+    autoSyncInterval: 30,
+    isSyncing: false,
+    lastSyncTime: null,
+    syncStatus: null,
     stationForm: {
       stationName: '',
       stationType: 'kitchen',
@@ -61,6 +80,7 @@ export default function PrinterRoutingPage() {
   // Cargar estaciones y asignaciones
   useEffect(() => {
     loadData();
+    loadSyncStatus();
   }, []);
 
   // Auto-refresh de USB cada 30 segundos (menos agresivo)
@@ -75,23 +95,126 @@ export default function PrinterRoutingPage() {
     return () => clearInterval(interval);
   }, []);
 
-  const loadData = async () => {
+  const loadData = async (retryCount = 0) => {
     try {
       setState(prev => ({ ...prev, isLoading: true }));
-      const [stationsRes, assignmentsRes] = await Promise.all([
-        getPrinterStations(),
-        getCategoryAssignments()
-      ]);
+      
+      // Verificar autenticación antes de cargar datos (solo redirigir si no hay ninguna cookie)
+      const authStatus = checkAuthenticationStatus();
+      if (!authStatus.isAuthenticated && !authStatus.hasAccessToken && !authStatus.hasRefreshToken) {
+        console.warn('⚠️ Usuario no autenticado, redirigiendo al login...');
+        toast.error('Por favor, inicia sesión para acceder a esta página.');
+        navigate('/login');
+        return;
+      }
+      
+      // Si hay cookies pero falta el access token, intentar continuar (puede renovarse automáticamente)
+      if (!authStatus.hasAccessToken && authStatus.hasRefreshToken) {
+        console.warn('⚠️ Access token faltante, pero refresh token presente. Intentando cargar datos...');
+      }
+      
+      console.log('🔄 Cargando datos de impresoras... (intento:', retryCount + 1, ')');
+      
+      // Cargar datos con manejo individual de errores
+      let stationsData = [];
+      let assignmentsData = [];
+      let hasErrors = false;
+      
+      try {
+        const stationsRes = await getPrinterStations();
+        if (stationsRes?.data?.stations) {
+          stationsData = stationsRes.data.stations;
+          console.log('✅ Estaciones cargadas:', stationsData.length);
+        } else {
+          console.warn('⚠️ Respuesta de estaciones sin formato esperado:', stationsRes);
+        }
+      } catch (stationError) {
+        console.error('❌ Error cargando estaciones:', stationError);
+        hasErrors = true;
+        
+        // Verificar si es un error de autenticación del servidor (401)
+        if (stationError.response?.status === 401) {
+          console.warn('⚠️ Error 401 del servidor, redirigiendo al login...');
+          toast.error('Sesión expirada. Por favor, inicia sesión nuevamente.');
+          navigate('/login');
+          return;
+        }
+        
+        // Mostrar error específico si está disponible
+        const errorMsg = stationError.response?.data?.message || stationError.message;
+        toast.error(`Error cargando estaciones: ${errorMsg}`);
+      }
+      
+      try {
+        const assignmentsRes = await getCategoryAssignments();
+        if (assignmentsRes?.data?.assignments) {
+          assignmentsData = assignmentsRes.data.assignments;
+          console.log('✅ Asignaciones cargadas:', assignmentsData.length);
+        } else {
+          console.warn('⚠️ Respuesta de asignaciones sin formato esperado:', assignmentsRes);
+        }
+      } catch (assignmentError) {
+        console.error('❌ Error cargando asignaciones:', assignmentError);
+        hasErrors = true;
+        
+        // Verificar si es un error de autenticación del servidor (401)
+        if (assignmentError.response?.status === 401) {
+          console.warn('⚠️ Error 401 del servidor, redirigiendo al login...');
+          toast.error('Sesión expirada. Por favor, inicia sesión nuevamente.');
+          navigate('/login');
+          return;
+        }
+        
+        // Mostrar error específico si está disponible
+        const errorMsg = assignmentError.response?.data?.message || assignmentError.message;
+        toast.error(`Error cargando asignaciones: ${errorMsg}`);
+      }
+      
       setState(prev => ({
         ...prev,
-        stations: stationsRes.data.stations,
-        assignments: assignmentsRes.data.assignments,
+        stations: stationsData,
+        assignments: assignmentsData,
         isLoading: false
       }));
+      
+      // Si hubo errores pero es el primer intento, intentar recargar una vez más
+      if (hasErrors && retryCount === 0) {
+        console.log('🔄 Reintentando carga de datos en 2 segundos...');
+        setTimeout(() => {
+          loadData(1);
+        }, 2000);
+        return;
+      }
+      
+      if (!hasErrors) {
+        console.log('✅ Datos cargados exitosamente');
+      }
+      
     } catch (error) {
-      console.error(error);
-      toast.error(t('printer.error_loading_data'));
+      console.error('❌ Error general cargando datos:', error);
+      
+      // Mostrar error más específico
+      let errorMessage = t('printer.error_loading_data');
+      if (error.response?.status === 401) {
+        errorMessage = 'Error de autenticación. Por favor, inicia sesión nuevamente.';
+      } else if (error.response?.status === 403) {
+        errorMessage = 'No tienes permisos para acceder a esta funcionalidad.';
+      } else if (error.response?.status >= 500) {
+        errorMessage = 'Error del servidor. Reintentando en unos segundos...';
+      } else if (error.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      }
+      
+      toast.error(errorMessage);
       setState(prev => ({ ...prev, isLoading: false }));
+      
+      // Reintentar automáticamente en caso de error del servidor
+      if (error.response?.status >= 500 && retryCount === 0) {
+        console.log('🔄 Reintentando por error del servidor en 3 segundos...');
+        setTimeout(() => {
+          loadData(1);
+        }, 3000);
+      }
     }
   };
 
@@ -150,7 +273,21 @@ export default function PrinterRoutingPage() {
       
       if (showToast) {
         toast.dismiss();
-        toast.error(t('printer.error_detecting_usb_printers'));
+        
+        // Verificar si es un error de autenticación del servidor (401)
+        if (error.response?.status === 401) {
+          console.warn('⚠️ Error 401 del servidor en detección USB, redirigiendo al login...');
+          toast.error('Sesión expirada. Por favor, inicia sesión nuevamente.');
+          navigate('/login');
+          return;
+        }
+        
+        // Verificar si es un error de conexión al backend
+        if (error.code === 'ERR_NETWORK' || error.message.includes('ERR_CONNECTION_REFUSED')) {
+          toast.error('Error de conexión con el servidor. Verifica que el backend esté funcionando.');
+        } else {
+          toast.error(t('printer.error_detecting_usb_printers'));
+        }
       }
     }
   };
@@ -469,6 +606,56 @@ export default function PrinterRoutingPage() {
     }
   };
 
+  // Funciones para sincronización automática
+  const loadSyncStatus = async () => {
+    try {
+      const status = await getSyncStatus();
+      setState(prev => ({
+        ...prev,
+        autoSyncEnabled: status.isRunning || false,
+        autoSyncInterval: status.intervalMinutes || 30,
+        lastSyncTime: status.lastSync || null,
+        syncStatus: status
+      }));
+    } catch (error) {
+      console.error('Error cargando estado de sincronización:', error);
+    }
+  };
+
+  const handleManualSync = async () => {
+    setState(prev => ({ ...prev, isSyncing: true }));
+    try {
+      const result = await handleSyncWithToast();
+      setState(prev => ({
+        ...prev,
+        lastSyncTime: new Date().toLocaleTimeString(),
+        isSyncing: false
+      }));
+      // Recargar estaciones después de la sincronización
+      loadData();
+    } catch (error) {
+      setState(prev => ({ ...prev, isSyncing: false }));
+    }
+  };
+
+  const handleToggleAutoSync = async () => {
+    try {
+      const newState = !state.autoSyncEnabled;
+      await handleAutoSyncToggle(newState, state.autoSyncInterval);
+      setState(prev => ({
+        ...prev,
+        autoSyncEnabled: newState,
+        lastSyncTime: newState ? new Date().toLocaleTimeString() : prev.lastSyncTime
+      }));
+    } catch (error) {
+      console.error('Error toggling auto sync:', error);
+    }
+  };
+
+  const handleIntervalChange = (newInterval) => {
+    setState(prev => ({ ...prev, autoSyncInterval: newInterval }));
+  };
+
   if (state.isLoading || categoriesLoading) {
     return (
       <Page>
@@ -481,6 +668,7 @@ export default function PrinterRoutingPage() {
 
   return (
     <Page>
+      <AuthStatusNotification />
       <div className="flex items-center gap-6 mb-6">
         <h3 className="text-3xl font-light">{t('printer.routing_configuration')}</h3>
       </div>
@@ -608,6 +796,129 @@ export default function PrinterRoutingPage() {
               </div>
             </>
           )}
+        </div>
+      </div>
+
+      {/* SECCIÓN DE SINCRONIZACIÓN AUTOMÁTICA */}
+      <div className="bg-white dark:bg-restro-gray rounded-2xl p-6 border border-restro-border-green mt-6">
+        <div className="flex items-center justify-between mb-4">
+          <h4 className="text-xl font-semibold flex items-center gap-2">
+            <IconSettings size={24} stroke={iconStroke} />
+            Sincronización Automática de Impresoras
+          </h4>
+          <div className="flex items-center gap-2">
+            <span className={`text-sm px-2 py-1 rounded-full ${
+              state.autoSyncEnabled 
+                ? 'bg-green-100 text-green-800' 
+                : 'bg-gray-100 text-gray-600'
+            }`}>
+              {state.autoSyncEnabled ? 'Activa' : 'Inactiva'}
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Sincronización Manual */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-gray-700">Sincronización Manual</label>
+            <button 
+              onClick={handleManualSync}
+              disabled={state.isSyncing}
+              className="btn btn-sm bg-blue-600 hover:bg-blue-700 text-white border-none w-full"
+            >
+              {state.isSyncing ? (
+                <>
+                  <div className="loading loading-spinner loading-xs"></div>
+                  Sincronizando...
+                </>
+              ) : (
+                <>
+                  <IconRefresh size={16} stroke={iconStroke} />
+                  Sincronizar Ahora
+                </>
+              )}
+            </button>
+            {state.lastSyncTime && (
+              <div className="text-xs text-gray-500">
+                Última sync: {state.lastSyncTime}
+              </div>
+            )}
+          </div>
+
+          {/* Auto-Sync Toggle */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-gray-700">Sincronización Automática</label>
+            <button 
+              onClick={handleToggleAutoSync}
+              className={`btn btn-sm w-full border-none ${
+                state.autoSyncEnabled 
+                  ? 'bg-red-600 hover:bg-red-700 text-white'
+                  : 'bg-green-600 hover:bg-green-700 text-white'
+              }`}
+            >
+              {state.autoSyncEnabled ? (
+                <>
+                  <IconPlayerStop size={16} stroke={iconStroke} />
+                  Detener Auto-Sync
+                </>
+              ) : (
+                <>
+                  <IconPlayerPlay size={16} stroke={iconStroke} />
+                  Iniciar Auto-Sync
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Intervalo */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-gray-700">Intervalo (minutos)</label>
+            <select
+              value={state.autoSyncInterval}
+              onChange={(e) => handleIntervalChange(parseInt(e.target.value))}
+              className="select select-bordered select-sm w-full"
+              disabled={state.autoSyncEnabled}
+            >
+              <option value={15}>15 minutos</option>
+              <option value={30}>30 minutos</option>
+              <option value={60}>1 hora</option>
+              <option value={120}>2 horas</option>
+              <option value={240}>4 horas</option>
+            </select>
+            <div className="text-xs text-gray-500">
+              {state.autoSyncEnabled ? 'Detén auto-sync para cambiar' : 'Configura antes de iniciar'}
+            </div>
+          </div>
+
+          {/* Estado */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-gray-700">Estado del Sistema</label>
+            <div className="text-sm space-y-1">
+              <div className="flex justify-between">
+                <span>Estaciones:</span>
+                <span className="font-medium">{state.stations.length}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Asignaciones:</span>
+                <span className="font-medium">{state.assignments.length}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>USB detectadas:</span>
+                <span className="font-medium">{state.usbPrinters.length}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Información adicional */}
+        <div className="mt-4 p-3 bg-blue-50 text-blue-800 rounded-lg text-sm">
+          <p className="font-medium mb-1">💡 Información sobre la Sincronización Automática:</p>
+          <ul className="text-xs space-y-1 ml-4">
+            <li>• Detecta automáticamente nuevas impresoras conectadas al sistema</li>
+            <li>• Crea estaciones de impresión para impresoras no registradas</li>
+            <li>• Actualiza el estado de impresoras existentes</li>
+            <li>• Funciona en segundo plano sin interrumpir las operaciones</li>
+          </ul>
         </div>
       </div>
 
@@ -755,7 +1066,7 @@ export default function PrinterRoutingPage() {
                     >
                       <option value="" disabled>{t('printer.select_printer')}</option>
                       {state.usbPrinters.map((printer, index) => (
-                        <option key={printer.name || index} value={printer.name}>
+                        <option key={`printer-${index}-${printer.name || 'unknown'}`} value={printer.name}>
                             {printer.infoText || `${printer.name} (${printer.connectionType || printer.port})`}
                         </option>
                       ))}

@@ -26,7 +26,7 @@ export async function addNewUser(
   userScopes
 ) {
   try {
-            const response = await ApiClient.post("/api/v1/users/add", {
+            const response = await ApiClient.post("/users/add", {
       username,
       password,
       name,

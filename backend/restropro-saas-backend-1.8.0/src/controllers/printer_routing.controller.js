@@ -10,355 +10,149 @@ const {
     getPendingPrintJobsDB,
     markPrintJobCompletedDB,
     markPrintJobFailedDB,
-    processPendingPrintJobs, // Exportar la nueva función
-    generateReceiptContent,
-    generateKitchenTicketContent
-} = require("../services/printer_routing.service");
+  } = require("../services/printer_routing.service");
 
+
+// =============================================
+// Funciones exportadas
+// =============================================
+
+// Obtener trabajos pendientes
+exports.getPendingPrintJobs = async (req, res) => {
+    try {
+        const jobs = await getPendingPrintJobsDB(req.user.tenant_id);
+        res.json({ success: true, jobs });
+    } catch (error) {
+        console.error("Error en getPendingPrintJobs:", error);
+        res.status(500).json({ success: false, message: "Error obteniendo trabajos pendientes" });
+    }
+};
+
+// Marcar trabajo como completado
+exports.markPrintJobCompleted = async (req, res) => {
+    try {
+        const { jobId } = req.params;
+        await markPrintJobCompletedDB(req.user.tenant_id, jobId);
+        res.json({ success: true, message: "Trabajo completado" });
+    } catch (error) {
+        console.error("Error en markPrintJobCompleted:", error);
+        res.status(500).json({ success: false, message: "Error marcando trabajo completado" });
+    }
+};
+
+// Marcar trabajo como fallido
+exports.markPrintJobFailed = async (req, res) => {
+    try {
+        const { jobId } = req.params;
+        await markPrintJobFailedDB(req.user.tenant_id, jobId);
+        res.json({ success: true, message: "Trabajo marcado como fallido" });
+    } catch (error) {
+        console.error("Error en markPrintJobFailed:", error);
+        res.status(500).json({ success: false, message: "Error marcando trabajo como fallido" });
+    }
+};
+
+// Procesar trabajos pendientes (función del controlador, no del service)
+exports.processPrintJobs = async (req, res) => {
+    try {
+        const jobs = await getPendingPrintJobsDB(req.user.tenant_id);
+        res.json({ success: true, message: "Trabajos pendientes obtenidos", jobs });
+    } catch (error) {
+        console.error("Error en processPrintJobs:", error);
+        res.status(500).json({ success: false, message: "Error procesando trabajos pendientes" });
+    }
+};
+
+// Obtener estaciones de impresión
 exports.getPrinterStations = async (req, res) => {
     try {
-        const tenantId = req.user.tenant_id;
-        const stations = await getPrinterStationsDB(tenantId);
-
-        return res.status(200).json({
-            success: true,
-            stations
-        });
+        const stations = await getPrinterStationsDB(req.user.tenant_id);
+        res.json({ success: true, stations });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            success: false,
-            message: req.__("printer.error_loading_stations")
-        });
+        console.error("Error en getPrinterStations:", error);
+        res.status(500).json({ success: false, message: "Error obteniendo estaciones" });
     }
 };
 
 exports.createPrinterStation = async (req, res) => {
     try {
-        const tenantId = req.user.tenant_id;
-        const username = req.user.username;
-        const stationData = req.body;
-
-            console.log("🚀 Controlador createPrinterStation - datos recibidos:", stationData);
-        console.log("🚀 Tenant ID:", tenantId);
-
-        // VALIDACIÓN CORREGIDA: usar los nombres correctos
-        if (!stationData.station_name || !stationData.station_type) {
-            console.error("❌ Validación fallida en creación - faltan campos requeridos:");
-            console.error("   station_name:", stationData.station_name);
-            console.error("   station_type:", stationData.station_type);
-            return res.status(400).json({
-                success: false,
-                message: req.__("printer.station_data_required")
-            });
-        }
-
-        const stationId = await createPrinterStationDB(tenantId, stationData, username);
-
-        return res.status(200).json({
-            success: true,
-            message: req.__("printer.station_created_successfully"),
-            stationId
-        });
+        const stationId = await createPrinterStationDB(req.user.tenant_id, req.body);
+        res.json({ success: true, message: "Estación creada", stationId });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            success: false,
-            message: req.__("printer.error_creating_station")
-        });
+        console.error("Error en createPrinterStation:", error);
+        res.status(500).json({ success: false, message: "Error creando estación" });
     }
 };
 
 exports.updatePrinterStation = async (req, res) => {
     try {
-        const tenantId = req.user.tenant_id;
-        const stationId = req.params.stationId;
-        const stationData = req.body;
-
-        console.log("🔄 Controlador updatePrinterStation - datos recibidos:", stationData);
-        console.log("🔄 Station ID:", stationId);
-        console.log("🔄 Tenant ID:", tenantId);
-
-        // CORREGIR VALIDACIÓN: usar los nombres correctos
-        if (!stationData.station_name || !stationData.station_type) {
-            console.error("❌ Validación fallida - faltan campos requeridos:");
-            console.error("   station_name:", stationData.station_name);
-            console.error("   station_type:", stationData.station_type);
-            return res.status(400).json({
-                success: false,
-                message: req.__("printer.station_data_required")
-            });
+        const { stationId } = req.params;
+        const updated = await updatePrinterStationDB(req.user.tenant_id, stationId, req.body);
+        if (updated) {
+            res.json({ success: true, message: "Estación actualizada" });
+        } else {
+            res.status(404).json({ success: false, message: "Estación no encontrada" });
         }
-
-        await updatePrinterStationDB(tenantId, stationId, stationData);
-
-        return res.status(200).json({
-            success: true,
-            message: req.__("printer.station_updated_successfully")
-        });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            success: false,
-            message: req.__("printer.error_updating_station")
-        });
+        console.error("Error en updatePrinterStation:", error);
+        res.status(500).json({ success: false, message: "Error actualizando estación" });
     }
 };
 
 exports.deletePrinterStation = async (req, res) => {
     try {
-        const tenantId = req.user.tenant_id;
-        const stationId = req.params.stationId;
-
-        await deletePrinterStationDB(tenantId, stationId);
-
-        return res.status(200).json({
-            success: true,
-            message: req.__("printer.station_deleted_successfully")
-        });
+        const { stationId } = req.params;
+        const deleted = await deletePrinterStationDB(req.user.tenant_id, stationId);
+        if (deleted) {
+            res.json({ success: true, message: "Estación eliminada" });
+        } else {
+            res.status(404).json({ success: false, message: "Estación no encontrada" });
+        }
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            success: false,
-            message: error.message || req.__("printer.error_deleting_station")
-        });
+        console.error("Error en deletePrinterStation:", error);
+        res.status(500).json({ success: false, message: "Error eliminando estación" });
     }
 };
 
+// Obtener asignaciones de categorías
 exports.getCategoryAssignments = async (req, res) => {
     try {
-        const tenantId = req.user.tenant_id;
-        const assignments = await getCategoryAssignmentsDB(tenantId);
-
-        return res.status(200).json({
-            success: true,
-            assignments
-        });
+        const assignments = await getCategoryAssignmentsDB(req.user.tenant_id);
+        res.json({ success: true, assignments });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            success: false,
-            message: req.__("printer.error_loading_assignments")
-        });
+        console.error("Error en getCategoryAssignments:", error);
+        res.status(500).json({ success: false, message: "Error obteniendo asignaciones" });
     }
 };
 
 exports.setCategoryAssignment = async (req, res) => {
     try {
-        const tenantId = req.user.tenant_id;
-        const { categoryId, stationId, assignmentData } = req.body;
-
-        console.log("🔗 Controlador setCategoryAssignment - datos recibidos:", req.body);
-        console.log("🔗 Category ID:", categoryId);
-        console.log("🔗 Station ID:", stationId);
-        console.log("🔗 Assignment Data:", assignmentData);
-        console.log("🔗 Tenant ID:", tenantId);
-
-        if (!categoryId || !stationId) {
-            console.error("❌ Validación fallida - faltan categoryId o stationId");
-            return res.status(400).json({
-                success: false,
-                message: req.__("printer.assignment_data_required")
-            });
-        }
-
-        await setCategoryAssignmentDB(tenantId, categoryId, stationId, assignmentData);
-
-        return res.status(200).json({
-            success: true,
-            message: req.__("printer.assignment_saved_successfully")
-        });
+        const { categoryId, stationId } = req.body;
+        await setCategoryAssignmentDB(req.user.tenant_id, categoryId, stationId);
+        res.json({ success: true, message: "Asignación creada" });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            success: false,
-            message: req.__("printer.error_saving_assignment")
-        });
+        console.error("Error en setCategoryAssignment:", error);
+        res.status(500).json({ success: false, message: "Error creando asignación" });
     }
 };
 
 exports.removeCategoryAssignment = async (req, res) => {
     try {
-        const tenantId = req.user.tenant_id;
-        const categoryId = req.params.categoryId;
-
-        await removeCategoryAssignmentDB(tenantId, categoryId);
-
-        return res.status(200).json({
-            success: true,
-            message: req.__("printer.assignment_removed_successfully")
-        });
+        const { categoryId } = req.params;
+        await removeCategoryAssignmentDB(req.user.tenant_id, categoryId);
+        res.json({ success: true, message: "Asignación eliminada" });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            success: false,
-            message: req.__("printer.error_removing_assignment")
-        });
+        console.error("Error en removeCategoryAssignment:", error);
+        res.status(500).json({ success: false, message: "Error eliminando asignación" });
     }
 };
 
 exports.createPrintJobsForOrder = async (req, res) => {
     try {
-        const tenantId = req.user.tenant_id;
-        const orderData = req.body; // Se espera que req.body contenga orderId, items, customerInfo, etc.
-
-        if (!orderData || !orderData.orderId) {
-            return res.status(400).json({
-                success: false,
-                message: req.__("printer.order_id_required") || "orderId es requerido en orderData"
-            });
-        }
-
-        const jobsCreated = await createPrintJobsForOrderDB(tenantId, orderData);
-
-        return res.status(200).json({
-            success: true,
-            message: req.__("printer.print_jobs_created"),
-            jobsCreated
-        });
+        const jobs = await createPrintJobsForOrderDB(req.user.tenant_id, req.body);
+        res.json({ success: true, message: "Trabajos de impresión creados", jobs });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            success: false,
-            message: req.__("printer.error_creating_print_jobs")
-        });
-    }
-};
-
-exports.getPendingPrintJobs = async (req, res) => {
-    try {
-        const tenantId = req.user.tenant_id;
-        const stationId = req.query.stationId;
-
-        const jobs = await getPendingPrintJobsDB(tenantId, stationId);
-
-        return res.status(200).json({
-            success: true,
-            jobs
-        });
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            success: false,
-            message: req.__("printer.error_loading_print_jobs")
-        });
-    }
-};
-
-// NUEVO: Ejecutar trabajos de impresión pendientes automáticamente
-exports.processPendingPrintJobs = async (req, res) => {
-    try {
-        // Asignar un tenant_id por defecto para el agente, o leer de configuración si existe
-        // Por ahora, para el agente, se puede usar un tenant_id fijo o el de la solicitud si se incluyó en el token del agente.
-        // Para simplificar, asumiremos req.user.tenant_id si está disponible o un valor por defecto.
-        const tenantId = req.user && req.user.tenant_id ? req.user.tenant_id : 1; // Asumir tenant_id 1 si no está en el token del agente
-
-        const { printToUSB } = require('../services/usb_printer.service');
-        
-        console.log('🖨️ Procesando trabajos de impresión pendientes (desde Agente)...');
-        
-        // Obtener trabajos pendientes
-        const jobs = await getPendingPrintJobsDB(tenantId);
-        
-        if (jobs.length === 0) {
-            return res.status(200).json({
-                success: true,
-                message: 'No hay trabajos de impresión pendientes',
-                processed: 0
-            });
-        }
-        
-        let processed = 0;
-        let errors = [];
-        
-        for (const job of jobs) {
-            try {
-                console.log(`🖨️ Agente: Procesando trabajo ${job.id} para estación ${job.station_name}...`);
-                
-                let printerName = job.usb_printer_name || job.printer_name || 'POS-80';
-                
-                console.log(`🖨️ Agente: Imprimiendo en: ${printerName}`);
-                console.log(`🖨️ Agente: Contenido del trabajo:`, job.content?.substring(0, 100) + '...');
-                
-                const printResult = await printToUSB(printerName, job.content, {
-                    fontSize: 'large',
-                    paperWidth: 80
-                });
-                
-                if (printResult.success) {
-                    await markPrintJobCompletedDB(tenantId, job.id);
-                    processed++;
-                    console.log(`✅ Agente: Trabajo ${job.id} completado exitosamente`);
-                } else {
-                    throw new Error(printResult.message || 'Error desconocido en impresión');
-                }
-                
-            } catch (jobError) {
-                console.error(`❌ Agente: Error procesando trabajo ${job.id}:`, jobError);
-                errors.push({
-                    jobId: job.id,
-                    stationName: job.station_name,
-                    error: jobError.message
-                });
-                
-                await markPrintJobFailedDB(tenantId, job.id, jobError.message);
-            }
-        }
-        
-        return res.status(200).json({
-            success: true,
-            message: `Agente: Procesados ${processed} trabajos de impresión`,
-            processed,
-            total: jobs.length,
-            errors: errors.length > 0 ? errors : undefined
-        });
-        
-    } catch (error) {
-        console.error('❌ Agente: Error procesando trabajos de impresión:', error);
-        return res.status(500).json({
-            success: false,
-            message: 'Error procesando trabajos de impresión'
-        });
-    }
-};
-
-exports.markPrintJobCompleted = async (req, res) => {
-    try {
-        const tenantId = req.user.tenant_id;
-        const jobId = req.params.jobId;
-
-        await markPrintJobCompletedDB(tenantId, jobId);
-
-        return res.status(200).json({
-            success: true,
-            message: req.__("printer.print_job_completed")
-        });
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            success: false,
-            message: req.__("printer.error_completing_print_job")
-        });
-    }
-};
-
-exports.markPrintJobFailed = async (req, res) => {
-    try {
-        const tenantId = req.user.tenant_id;
-        const jobId = req.params.jobId;
-        const { errorMessage } = req.body;
-
-        await markPrintJobFailedDB(tenantId, jobId, errorMessage);
-
-        return res.status(200).json({
-            success: true,
-            message: req.__("printer.print_job_marked_failed")
-        });
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({
-            success: false,
-            message: req.__("printer.error_marking_print_job_failed")
-        });
+        console.error("Error en createPrintJobsForOrder:", error);
+        res.status(500).json({ success: false, message: "Error creando trabajos de impresión" });
     }
 };

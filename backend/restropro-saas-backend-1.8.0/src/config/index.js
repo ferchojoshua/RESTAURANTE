@@ -1,3 +1,4 @@
+require("dotenv").config({});
 exports.CONFIG = {
     DATABASE_URL: process.env.DATABASE_URL,
     JWT_SECRET: process.env.JWT_SECRET,
@@ -14,7 +15,8 @@ exports.CONFIG = {
     SMTP_PORT: process.env.SMTP_PORT,
     SMTP_EMAIL: process.env.SMTP_EMAIL,
     SMTP_PASSWORD: process.env.SMTP_PASSWORD,
-    ENCRYPTION_KEY: process.env.ENCRYPTION_KEY
+    ENCRYPTION_KEY: process.env.ENCRYPTION_KEY,
+    AGENT_TOKEN: process.env.AGENT_TOKEN || 'print_agent_token'
 };
 
 exports.LANGUAGES = [

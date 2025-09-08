@@ -59,7 +59,7 @@ export async function deleteSplitBill(splitBillId) {
 
 export async function getSplitBillReport(splitBillId) {
     try {
-        const response = await ApiClient.get(`/api/v1/split-bill/report/${splitBillId}`);
+        const response = await ApiClient.get(`${API}/split-bill/report/${splitBillId}`);
         return response;
     } catch (error) {
         throw error;

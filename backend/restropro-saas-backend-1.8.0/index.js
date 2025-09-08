@@ -4,7 +4,7 @@ const { CONFIG } = require("./src/config");
 const { bootstrapSuperAdminIfEnabled } = require("./src/utils/bootstrap");
 const { initializeSocket } = require("./src/utils/socket"); // 👈 Importar
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 
 const httpServer = createServer(app);
 const io = initializeSocket(httpServer); // 👈 Inicializar

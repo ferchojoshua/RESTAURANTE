@@ -7,10 +7,15 @@ const { CONFIG } = require("../config");
 exports.isLoggedIn = (req, res, next) => {
     let token;
 
-    if(req.cookies.accessToken || 
-        (req.headers.authorization && req.headers.authorization.startsWith('Bearer'))
-    ) {
-        token = req.cookies.accessToken || req.headers.authorization.split(" ")[1];
+    // Obtener token desde cookie o cabecera Authorization de forma segura
+    const cookieToken = req && req.cookies ? req.cookies.accessToken : undefined;
+    const authHeader = req && req.headers ? req.headers.authorization : undefined;
+
+    if (cookieToken) {
+        token = cookieToken;
+    } else if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+        const parts = authHeader.split(" ");
+        token = parts.length > 1 ? parts[1] : undefined;
     }
 
     if(!token) {
@@ -21,23 +26,41 @@ exports.isLoggedIn = (req, res, next) => {
     }
     req.token = token;
     next();
-} 
+}
 
 exports.isAuthenticated = (req, res, next) => {
     const accessToken = req.token;
     
     try {
+        // Intentar verificar el token
         const decodedToken = verifyToken(accessToken);
         req.user = decodedToken;
         next();
     } catch (error) {
-        console.error(error);
+        console.error('Error de autenticación:', error.message);
+        
+        // Respuesta específica para errores de JWT
+        if (error.name === 'JsonWebTokenError') {
+            return res.status(401).json({
+                success: false,
+                message: req.__("login_again_to_access"),
+                error_type: 'token_invalid'
+            });
+        } else if (error.name === 'TokenExpiredError') {
+            return res.status(401).json({
+                success: false,
+                message: req.__("session_expired"),
+                error_type: 'token_expired'
+            });
+        }
+        
+        // Respuesta genérica para otros errores
         return res.status(401).json({
             success: false,
             message: req.__("operation_not_allowed")
         });
     }
-} 
+}
 
 exports.isSubscriptionActive = (req, res, next) => {
     const user = req.user;
@@ -54,7 +77,7 @@ exports.isSubscriptionActive = (req, res, next) => {
 exports.hasRefreshToken = (req, res, next) => {
     let token;
 
-    if(req.cookies.refreshToken) {
+    if(req && req.cookies && req.cookies.refreshToken) {
         token = req.cookies.refreshToken;
     }
 
@@ -72,27 +95,27 @@ exports.hasRefreshToken = (req, res, next) => {
     } catch (error) {
         console.error(error);
 
+        // IMPORTANTE: Configuración de cookies que cambia entre desarrollo y producción
+        // En producción: sameSite='lax', secure=true (requiere HTTPS)
+        // En desarrollo: sameSite='none', secure=false (permite HTTP)
         res.clearCookie('accessToken',{
             expires: new Date(Date.now() ),
             httpOnly: true,
-            domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-            sameSite: false,
-            secure: process.env.NODE_ENV == "production",
+            sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'none', // CAMBIO PRODUCCIÓN
+            secure: process.env.NODE_ENV === "production", // CAMBIO PRODUCCIÓN
             path: "/"
         });
         res.clearCookie('refreshToken', {
             expires: new Date(Date.now()),
             httpOnly: true,
-            domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-            sameSite: false,
-            secure: process.env.NODE_ENV == "production",
+            sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'none', // CAMBIO PRODUCCIÓN
+            secure: process.env.NODE_ENV === "production", // CAMBIO PRODUCCIÓN
             path: "/"
         }); 
         res.clearCookie('restroprosaas__authenticated', {
             expires: new Date(Date.now()),
-            domain: CONFIG.FRONTEND_DOMAIN_COOKIE,
-            sameSite: false,
-            secure: process.env.NODE_ENV == "production",
+            sameSite: process.env.NODE_ENV === "production" ? 'lax' : 'none', // CAMBIO PRODUCCIÓN
+            secure: process.env.NODE_ENV === "production", // CAMBIO PRODUCCIÓN
             path: "/"
         });
 
@@ -101,24 +124,7 @@ exports.hasRefreshToken = (req, res, next) => {
             message: req.__("operation_not_allowed")
         });
     }
-} 
-
-exports.isAgentAuthenticated = (req, res, next) => {
-    const agentToken = req.headers['x-agent-token'];
-
-    if (!agentToken || agentToken !== CONFIG.AGENT_TOKEN) {
-        console.warn("⚠️ Intento de acceso de agente fallido: Token de agente inválido o ausente");
-        return res.status(401).json({
-            success: false,
-            message: req.__("agent.invalid_token") || "Token de agente inválido o ausente"
-        });
-    }
-    // Si el token es válido, se asume un tenant_id fijo para el agente o se extrae de otra forma si es necesario
-    // Por ahora, asumimos que el AGENT_TOKEN es para un tenant_id fijo o se manejará por la configuración del agente.
-    // Para pruebas, se puede establecer un req.user.tenant_id = 1; o similar
-    // req.user = { tenant_id: 1 }; // Ejemplo: Asignar un tenant_id por defecto para el agente
-    next();
-};
+}
 
 exports.authorize = (requiredScopes) => {
     return async (req, res, next) => {
@@ -148,16 +154,6 @@ exports.authorize = (requiredScopes) => {
             const userScopesArr = user?.scope?.split(",")?.map(s=>s.trim());
 
             const isOperationAllowed = requiredScopes.some((scope)=>userScopesArr.includes(scope));
-
-            // let isOperationAllowed = false;
-
-            // for (const requiredScope of requiredScopes) {
-            //     const isAllowed = userScopesArr.includes(requiredScope);
-            //     if(isAllowed) {
-            //         isOperationAllowed = true;
-            //         break;
-            //     }
-            // }
 
             if(!isOperationAllowed) {
                 return res.status(403).json({

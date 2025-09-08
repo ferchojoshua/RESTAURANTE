@@ -83,15 +83,22 @@ async function detectAllPrintersWindows() {
         printerType = "local";
       }
       
-      // Determinar si es impresora virtual/software
+      // Determinar si es impresora virtual/software (FILTRO MEJORADO)
       const isVirtual = (
         name.toLowerCase().includes("onenote") ||
         name.toLowerCase().includes("xps") ||
         name.toLowerCase().includes("print to pdf") ||
         name.toLowerCase().includes("microsoft print to pdf") ||
         name.toLowerCase().includes("fax") ||
+        name.toLowerCase().includes("adobe pdf") ||
+        name.toLowerCase().includes("virtual") ||
+        name.toLowerCase().includes("escritorio") ||
+        name.toLowerCase().includes("desktop") ||
         port.includes("nul:") ||
-        port.includes("PORTPROMPT:")
+        port.includes("PORTPROMPT:") ||
+        port.includes("SHRFAX:") ||
+        port.includes("Microsoft.Office") ||
+        port.includes("Documents\\*.pdf")
       );
       
       // Determinar si es impresora POS/térmica real
@@ -148,26 +155,27 @@ async function detectAllPrintersWindows() {
     console.log(`   - Físicas: ${physicalPrinters.length}`);
     console.log(`   - Virtuales: ${virtualPrinters.length}`);
     
-    // PRIORIZAR IMPRESORAS POS REALES
+    // PRIORIZAR IMPRESORAS FÍSICAS REALES
     const posPrinters = classifiedPrinters.filter(p => p.isPOSPrinter && !p.isVirtual);
     const otherPhysical = physicalPrinters.filter(p => !p.isPOSPrinter);
+    
+    // SOLO incluir PDF como virtual útil para pruebas (no OneNote, Fax, etc.)
     const usefulVirtual = virtualPrinters.filter(p => 
-      p.name.toLowerCase().includes("adobe pdf") ||
-      p.name.toLowerCase().includes("microsoft print to pdf") ||
-      p.name.toLowerCase().includes("xps")
+      p.name.toLowerCase().includes("microsoft print to pdf")
     );
     
     console.log("📊 Clasificación detallada:");
     console.log(`   - POS/Térmicas: ${posPrinters.length}`);
     console.log(`   - Otras físicas: ${otherPhysical.length}`);
     console.log(`   - Útiles virtuales: ${usefulVirtual.length}`);
+    console.log(`   - Virtuales filtradas: ${virtualPrinters.length - usefulVirtual.length}`);
     
-    // Combinar con prioridad: POS primero, luego otras físicas, luego virtuales útiles
+    // Combinar con prioridad: POS primero, luego otras físicas, luego solo PDF virtual
     let finalPrinters = [...posPrinters, ...otherPhysical, ...usefulVirtual];
     
     if (finalPrinters.length === 0) {
-      console.log("⚠️ No hay impresoras útiles, incluyendo todas las virtuales disponibles...");
-      finalPrinters = virtualPrinters;
+      console.log("⚠️ No hay impresoras físicas, mostrando solo Microsoft Print to PDF...");
+      finalPrinters = usefulVirtual.length > 0 ? usefulVirtual : [virtualPrinters[0]].filter(Boolean);
     }
 
     console.log("✅ Impresoras finales disponibles:", finalPrinters.length);
@@ -249,15 +257,35 @@ async function detectUSBPrintersUnix() {
     const lines = stdout.split("\n");
     const printers = [];
 
+    // Detectar todas las impresoras, no solo USB
     for (const line of lines) {
-      if (line.includes("printer") && /usb/i.test(line)) {
+      if (line.includes("printer")) {
         const match = line.match(/printer\s+(\S+)\s+is\s+(.+)/);
         if (match) {
+          const printerName = match[1];
+          const printerInfo = match[2];
+          
+          // Determinar el tipo de impresora basado en la información
+          let type = "local";
+          let port = "CUPS";
+          
+          if (/usb/i.test(printerInfo)) {
+            type = "usb";
+            port = "USB";
+          } else if (/network|socket|ipp|http/i.test(printerInfo)) {
+            type = "network";
+            port = "Red";
+          }
+          
           printers.push({
-            name: match[1],
-            port: "USB",
-            driver: match[2],
-            type: "usb",
+            name: printerName,
+            port: port,
+            driver: printerInfo,
+            type: type,
+            connectionType: type === "usb" ? "USB" : type === "network" ? "Red" : "Local",
+            isUSB: type === "usb",
+            isNetwork: type === "network",
+            isLocal: type === "local"
           });
         }
       }
@@ -265,7 +293,7 @@ async function detectUSBPrintersUnix() {
 
     return printers;
   } catch (error) {
-    console.error("Error detectando impresoras USB en Unix:", error);
+    console.error("Error detectando impresoras en Unix:", error);
     return [];
   }
 }
@@ -279,7 +307,8 @@ async function detectUSBPrinters() {
         console.log("🖥️ Plataforma detectada:", process.platform);
         console.log("🌍 Entorno:", process.env.NODE_ENV || 'development');
         
-        const isProduction = process.env.NODE_ENV === 'production';
+        // IMPORTANTE: Detección de entorno que afecta comportamiento de impresoras
+        const isProduction = process.env.NODE_ENV === 'production'; // CAMBIO PRODUCCIÓN
         const isLocal = !isProduction;
         
         if (process.platform === "win32") {
@@ -292,7 +321,7 @@ async function detectUSBPrinters() {
             console.log("📊 Resultado Unix/Linux:", printers.length, "impresoras encontradas");
         }
         
-        // LÓGICA HÍBRIDA: Local vs Producción
+        // LÓGICA HÍBRIDA: Local vs Producción - COMPORTAMIENTO DIFERENTE EN PROD
         if (printers.length > 0) {
             // Agregar información adicional a las impresoras reales encontradas
             console.log("✅ Procesando impresoras reales encontradas...");
@@ -301,7 +330,7 @@ async function detectUSBPrinters() {
                     ...printer,
                     isDevelopmentExample: false,
                     detectedAt: new Date().toISOString(),
-                    environment: isProduction ? 'production' : 'development'
+                    environment: isProduction ? 'production' : 'development' // CAMBIO PRODUCCIÓN
                 };
                 console.log(`📝 Impresora ${index + 1}:`, enhanced.name, `(${enhanced.connectionType})`, "en puerto", enhanced.port);
                 return enhanced;
@@ -310,8 +339,8 @@ async function detectUSBPrinters() {
             // NO MÁS EJEMPLOS - SOLO IMPRESORAS REALES
             console.log("⚠️ No se detectaron impresoras disponibles en el sistema");
             console.log("💡 Asegúrate de que las impresoras estén instaladas y configuradas correctamente");
-            // PRODUCCIÓN: Sin impresoras reales = error
-            console.error("❌ PRODUCCIÓN: No se encontraron impresoras instaladas en el sistema");
+            // IMPORTANTE: En producción se genera error si no hay impresoras
+            console.error("❌ PRODUCCIÓN: No se encontraron impresoras instaladas en el sistema"); // CAMBIO PRODUCCIÓN
             printers = [];
         }
         
@@ -489,24 +518,43 @@ async function printToPOSPrinter(printerName, content, options = {}) {
     await fs.writeFile(tmpPath, escPosContent, "utf8");
     console.log(`🖨️ Backend: Archivo POS creado: ${tmpPath}`);
     
-    // Métodos específicos para impresoras POS
-    const posMethods = [
-      {
-        name: 'Copia Directa a Puerto',
-        command: `copy "${tmpPath}" "${printerName}" /B`,
-        description: 'Copia binaria directa'
-      },
-      {
-        name: 'PowerShell Out-Printer',
-        command: `powershell -WindowStyle Hidden -Command "Get-Content '${tmpPath}' -Raw | Out-Printer -Name '${escapePowerShellString(printerName)}'"`,
-        description: 'PowerShell directo'
-      },
-      {
-        name: 'Print Command',
-        command: `print /D:"${printerName}" "${tmpPath}"`,
-        description: 'Comando print de Windows'
-      }
-    ];
+    // Métodos específicos para impresoras POS según sistema operativo
+    let posMethods = [];
+    
+    if (process.platform === "win32") {
+      // Métodos para Windows
+      posMethods = [
+        {
+          name: 'Copia Directa a Puerto',
+          command: `copy "${tmpPath}" "${printerName}" /B`,
+          description: 'Copia binaria directa'
+        },
+        {
+          name: 'PowerShell Out-Printer',
+          command: `powershell -WindowStyle Hidden -Command "Get-Content '${tmpPath}' -Raw | Out-Printer -Name '${escapePowerShellString(printerName)}'"`,
+          description: 'PowerShell directo'
+        },
+        {
+          name: 'Print Command',
+          command: `print /D:"${printerName}" "${tmpPath}"`,
+          description: 'Comando print de Windows'
+        }
+      ];
+    } else {
+      // Métodos para Linux/Unix
+      posMethods = [
+        {
+          name: 'CUPS lp Command',
+          command: `lp -d "${printerName}" "${tmpPath}"`,
+          description: 'Comando lp de CUPS'
+        },
+        {
+          name: 'CUPS lpr Command',
+          command: `lpr -P "${printerName}" "${tmpPath}"`,
+          description: 'Comando lpr de CUPS'
+        }
+      ];
+    }
     
     let success = false;
     let lastError = null;
@@ -785,29 +833,53 @@ async function printToUSB(printerName, content, options = {}) {
         await fs.writeFile(tmpPath, htmlContent, "utf8");
         console.log(`🖨️ Backend: Archivo temporal creado: ${tmpPath}`);
         
-        // Intentar imprimir usando múltiples métodos DIRECTOS (sin abrir ventanas)
-        const printMethods = [
-          {
-            name: 'PowerShell Out-Printer (Directo)',
-            command: `powershell -WindowStyle Hidden -Command "Get-Content '${tmpPath}' | Out-Printer -Name '${escapePowerShellString(printerName)}'"`,
-            description: 'Método directo sin ventana'
-          },
-          {
-            name: 'Windows Print Command (Silencioso)',
-            command: `print /D:"${printerName}" "${tmpPath}"`,
-            description: 'Comando print silencioso'
-          },
-          {
-            name: 'PowerShell Start-Process (Sin Ventana)',
-            command: `powershell -WindowStyle Hidden -Command "Start-Process -FilePath notepad -ArgumentList '/p','${tmpPath}' -WindowStyle Hidden -Wait; Start-Sleep 2"`,
-            description: 'Notepad silencioso para impresión'
-          },
-          {
-            name: 'Comando NET PRINT (Directo)',
-            command: `copy "${tmpPath}" "\\\\localhost\\${printerName.replace(/\s+/g, '%20')}"`,
-            description: 'Copia directa a cola de impresión'
-          }
-        ];
+        // Intentar imprimir usando múltiples métodos DIRECTOS (sin abrir ventanas) según sistema operativo
+        let printMethods = [];
+        
+        if (process.platform === "win32") {
+          // Métodos para Windows
+          printMethods = [
+            {
+              name: 'PowerShell Out-Printer (Directo)',
+              command: `powershell -WindowStyle Hidden -Command "Get-Content '${tmpPath}' | Out-Printer -Name '${escapePowerShellString(printerName)}'"`,
+              description: 'Método directo sin ventana'
+            },
+            {
+              name: 'Windows Print Command (Silencioso)',
+              command: `print /D:"${printerName}" "${tmpPath}"`,
+              description: 'Comando print silencioso'
+            },
+            {
+              name: 'PowerShell Start-Process (Sin Ventana)',
+              command: `powershell -WindowStyle Hidden -Command "Start-Process -FilePath notepad -ArgumentList '/p','${tmpPath}' -WindowStyle Hidden -Wait; Start-Sleep 2"`,
+              description: 'Notepad silencioso para impresión'
+            },
+            {
+              name: 'Comando NET PRINT (Directo)',
+              command: `copy "${tmpPath}" "\\\\localhost\\${printerName.replace(/\s+/g, '%20')}"`,
+              description: 'Copia directa a cola de impresión'
+            }
+          ];
+        } else {
+          // Métodos para Linux/Unix
+          printMethods = [
+            {
+              name: 'CUPS lp Command',
+              command: `lp -d "${printerName}" "${tmpPath}"`,
+              description: 'Comando lp de CUPS'
+            },
+            {
+              name: 'CUPS lpr Command',
+              command: `lpr -P "${printerName}" "${tmpPath}"`,
+              description: 'Comando lpr de CUPS'
+            },
+            {
+              name: 'CUPS lp con opciones',
+              command: `lp -d "${printerName}" -o raw "${tmpPath}"`,
+              description: 'Comando lp con modo raw'
+            }
+          ];
+        }
 
         let lastError = null;
         
@@ -861,7 +933,7 @@ async function printToUSB(printerName, content, options = {}) {
         }
         
       } else {
-        // En sistemas Unix/Linux, usar CUPS
+        // En sistemas Unix/Linux, usar CUPS con manejo de errores mejorado
         console.log("🖨️ Backend: Intentando impresión en Unix/Linux...");
         
         // Crear archivo temporal con el contenido
@@ -878,11 +950,144 @@ async function printToUSB(printerName, content, options = {}) {
         
         await fs.writeFile(tmpPath, textContent, "utf8");
         
-        // Imprimir usando lp
-        const lpCommand = `lp -d "${printerName}" "${tmpPath}"`;
-        await execAsync(lpCommand);
+        // Métodos de impresión para Linux/Unix con manejo de errores CUPS
+        const linuxPrintMethods = [
+          {
+            name: 'CUPS lp Command',
+            command: `lp -d "${printerName}" "${tmpPath}"`,
+            description: 'Comando lp estándar de CUPS'
+          },
+          {
+            name: 'CUPS lpr Command',
+            command: `lpr -P "${printerName}" "${tmpPath}"`,
+            description: 'Comando lpr de CUPS'
+          },
+          {
+            name: 'CUPS lp con modo raw',
+            command: `lp -d "${printerName}" -o raw "${tmpPath}"`,
+            description: 'Comando lp con modo raw para impresoras térmicas'
+          },
+          {
+            name: 'CUPS con formato específico',
+            command: `lp -d "${printerName}" -o document-format=text/plain "${tmpPath}"`,
+            description: 'Comando lp con formato de documento específico'
+          }
+        ];
         
-        console.log(`✅ Backend: Impresión enviada a ${printerName} usando CUPS`);
+        let lastLinuxError = null;
+        let printSuccess = false;
+        
+        for (const method of linuxPrintMethods) {
+          try {
+            console.log(`🔄 Intentando: ${method.name} - ${method.description}`);
+            const { stdout, stderr } = await execAsync(method.command, { timeout: 15000 });
+            
+            // Verificar si hay errores específicos de CUPS
+            if (stderr) {
+              console.log(`⚠️ Advertencia CUPS: ${stderr}`);
+              
+              // Verificar errores específicos de formato no soportado
+              if (stderr.includes('document-format-not-supported') || 
+                  stderr.includes('client-error-document-format-not-supported')) {
+                console.log(`⚠️ Formato de documento no soportado, intentando siguiente método...`);
+                continue;
+              }
+              
+              // Verificar otros errores de CUPS
+              if (stderr.includes('client-error') || stderr.includes('server-error')) {
+                console.log(`⚠️ Error de CUPS detectado, intentando siguiente método...`);
+                continue;
+              }
+            }
+            
+            console.log(`✅ Backend: Impresión exitosa con ${method.name}`);
+            if (stdout) {
+              console.log(`📄 Salida CUPS: ${stdout.trim()}`);
+            }
+            
+            printSuccess = true;
+            
+            // Limpiar archivo temporal después de un tiempo
+            setTimeout(async () => {
+              try {
+                await fs.unlink(tmpPath);
+                console.log(`🗑️ Archivo temporal eliminado: ${tmpPath}`);
+              } catch (err) {
+                console.log(`⚠️ No se pudo eliminar archivo temporal: ${err.message}`);
+              }
+            }, 5000);
+            
+            return { 
+              success: true, 
+              message: `Impresión enviada a ${printerName} usando CUPS`,
+              timestamp: new Date().toISOString(),
+              method: method.name,
+              description: method.description
+            };
+            
+          } catch (error) {
+            console.log(`⚠️ Error con ${method.name}: ${error.message}`);
+            lastLinuxError = error;
+            
+            // Log específico para errores de CUPS
+            if (error.message.includes('No such file or directory')) {
+              console.log(`❌ CUPS no está instalado o no está en PATH`);
+            } else if (error.message.includes('unknown printer')) {
+              console.log(`❌ Impresora '${printerName}' no encontrada en CUPS`);
+            } else if (error.message.includes('document-format-not-supported')) {
+              console.log(`❌ Formato de documento no soportado por la impresora`);
+            }
+            
+            continue;
+          }
+        }
+        
+        // Si todos los métodos CUPS fallan, intentar método directo
+        if (!printSuccess) {
+          try {
+            console.log(`🔄 Último recurso: Intentando impresión directa a dispositivo`);
+            
+            // Intentar encontrar el dispositivo de la impresora
+            const deviceCommand = `lpstat -v | grep "${printerName}"`;
+            const { stdout: deviceInfo } = await execAsync(deviceCommand);
+            
+            if (deviceInfo) {
+              console.log(`📄 Información del dispositivo: ${deviceInfo.trim()}`);
+              
+              // Extraer la ruta del dispositivo
+              const deviceMatch = deviceInfo.match(/device for .+: (.+)/);
+              if (deviceMatch && deviceMatch[1]) {
+                const devicePath = deviceMatch[1];
+                console.log(`🔄 Intentando impresión directa a: ${devicePath}`);
+                
+                // Intentar escribir directamente al dispositivo
+                const directCommand = `cat "${tmpPath}" > "${devicePath}"`;
+                await execAsync(directCommand);
+                
+                console.log(`✅ Backend: Impresión directa exitosa a ${devicePath}`);
+                
+                return { 
+                  success: true, 
+                  message: `Impresión enviada directamente a ${printerName}`,
+                  timestamp: new Date().toISOString(),
+                  method: 'Direct Device Write',
+                  description: 'Escritura directa al dispositivo de impresión'
+                };
+              }
+            }
+          } catch (directError) {
+            console.log(`❌ Error con impresión directa: ${directError.message}`);
+          }
+          
+          // Limpiar archivo temporal en caso de error
+          try {
+            await fs.unlink(tmpPath);
+          } catch (unlinkError) {
+            console.log(`⚠️ No se pudo eliminar archivo temporal: ${unlinkError.message}`);
+          }
+          
+          throw new Error(`No se pudo imprimir con ningún método CUPS disponible. Último error: ${lastLinuxError?.message || 'Métodos CUPS no disponibles'}`);
+        }
         
         // Limpiar archivo temporal
         setTimeout(async () => {

@@ -442,11 +442,12 @@ exports.getInvoiceIdFromOrderId = async (req, res) => {
   }
 };
 
+// IMPORTANTE: ENDPOINT DE DEBUGGING - NO USAR EN PRODUCCIÓN
 // NUEVO ENDPOINT AGRESIVO - Forzar actualización de órdenes completadas
 exports.forceUpdateCompletedOrders = async (req, res) => {
   try {
     const tenantId = req.user.tenant_id;
-    console.log(`🚀 ENDPOINT LLAMADO: Forzar actualización de órdenes completadas para tenant ${tenantId}`);
+    console.log(`🚀 ENDPOINT LLAMADO: Forzar actualización de órdenes completadas para tenant ${tenantId}`); // DEBUG - REMOVER EN PROD
     
     const updatedCount = await forceUpdateCompletedOrdersDB(tenantId);
     
@@ -464,11 +465,12 @@ exports.forceUpdateCompletedOrders = async (req, res) => {
   }
 };
 
+// CRÍTICO: ENDPOINT ULTRA AGRESIVO DE DEBUGGING - NUNCA USAR EN PRODUCCIÓN
 // ENDPOINT ULTRA AGRESIVO - Forzar actualización de TODAS las órdenes con items listos
 exports.ultraForceUpdateCompletedOrders = async (req, res) => {
   try {
     const tenantId = req.user.tenant_id;
-    console.log(`🔥 ENDPOINT ULTRA LLAMADO: Forzar actualización ULTRA de órdenes completadas para tenant ${tenantId}`);
+    console.log(`🔥 ENDPOINT ULTRA LLAMADO: Forzar actualización ULTRA de órdenes completadas para tenant ${tenantId}`); // DEBUG - REMOVER EN PROD
     
     const updatedCount = await ultraForceUpdateCompletedOrdersDB(tenantId);
     

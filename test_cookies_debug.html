@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Cookies Debug</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        .button:hover { background: #0056b3; }
+        .result { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 3px; }
+        .error { background: #f8d7da; color: #721c24; }
+        .success { background: #d4edda; color: #155724; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Debug de Cookies - RestroProSaaS</h1>
+        
+        <div class="section">
+            <h2>1. Test de Login</h2>
+            <button class="button" onclick="testLogin()">Hacer Login</button>
+            <div id="loginResult" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h2>2. Verificar Cookies</h2>
+            <button class="button" onclick="checkCookies()">Verificar Cookies</button>
+            <div id="cookiesResult" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h2>3. Test de Autenticación</h2>
+            <button class="button" onclick="testAuth()">Verificar Autenticación</button>
+            <div id="authResult" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h2>4. Test de Dashboard</h2>
+            <button class="button" onclick="testDashboard()">Acceder a Dashboard</button>
+            <div id="dashboardResult" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        async function testLogin() {
+            const resultDiv = document.getElementById('loginResult');
+            resultDiv.innerHTML = 'Haciendo login...';
+            
+            try {
+                const response = await fetch('http://localhost:3002/api/v1/auth/signin', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        username: 'admin@local.test',
+                        password: '123456'
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `✅ Login exitoso: ${JSON.stringify(data, null, 2)}`;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ Error en login: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ Error: ${error.message}`;
+            }
+        }
+        
+        function checkCookies() {
+            const resultDiv = document.getElementById('cookiesResult');
+            const cookies = document.cookie;
+            
+            const cookieList = cookies.split(';').map(cookie => cookie.trim());
+            const authCookie = cookieList.find(cookie => cookie.startsWith('restroprosaas__authenticated='));
+            const accessToken = cookieList.find(cookie => cookie.startsWith('accessToken='));
+            const refreshToken = cookieList.find(cookie => cookie.startsWith('refreshToken='));
+            
+            let result = '<h3>Cookies encontradas:</h3>';
+            result += `<p><strong>Todas las cookies:</strong> ${cookies || 'Ninguna'}</p>`;
+            result += `<p><strong>Auth Cookie:</strong> ${authCookie || 'No encontrada'}</p>`;
+            result += `<p><strong>Access Token:</strong> ${accessToken ? 'Encontrado' : 'No encontrado'}</p>`;
+            result += `<p><strong>Refresh Token:</strong> ${refreshToken ? 'Encontrado' : 'No encontrado'}</p>`;
+            
+            if (authCookie && accessToken) {
+                resultDiv.className = 'result success';
+                result = '✅ ' + result;
+            } else {
+                resultDiv.className = 'result error';
+                result = '❌ ' + result;
+            }
+            
+            resultDiv.innerHTML = result;
+        }
+        
+        function testAuth() {
+            const resultDiv = document.getElementById('authResult');
+            
+            // Simular la función isUserAuthenticated del frontend
+            const restroAuthenticated = document.cookie.includes("restroprosaas__authenticated=");
+            const hasAccessToken = document.cookie.includes("accessToken=");
+            const hasRefreshToken = document.cookie.includes("refreshToken=");
+            
+            let result = '<h3>Estado de Autenticación:</h3>';
+            result += `<p><strong>restroprosaas__authenticated:</strong> ${restroAuthenticated ? '✅ Sí' : '❌ No'}</p>`;
+            result += `<p><strong>accessToken:</strong> ${hasAccessToken ? '✅ Sí' : '❌ No'}</p>`;
+            result += `<p><strong>refreshToken:</strong> ${hasRefreshToken ? '✅ Sí' : '❌ No'}</p>`;
+            result += `<p><strong>Usuario autenticado:</strong> ${restroAuthenticated ? '✅ Sí' : '❌ No'}</p>`;
+            
+            if (restroAuthenticated) {
+                resultDiv.className = 'result success';
+            } else {
+                resultDiv.className = 'result error';
+            }
+            
+            resultDiv.innerHTML = result;
+        }
+        
+        async function testDashboard() {
+            const resultDiv = document.getElementById('dashboardResult');
+            resultDiv.innerHTML = 'Probando acceso al dashboard...';
+            
+            try {
+                const response = await fetch('http://localhost:3002/api/v1/dashboard', {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `✅ Dashboard accesible: ${JSON.stringify(data, null, 2)}`;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ Error en dashboard: ${response.status} - ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ Error: ${error.message}`;
+            }
+        }
+        
+        // Auto-verificar cookies al cargar la página
+        window.onload = function() {
+            checkCookies();
+        };
+    </script>
+</body>
+</html>

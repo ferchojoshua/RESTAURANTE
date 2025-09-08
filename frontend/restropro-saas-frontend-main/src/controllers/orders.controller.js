@@ -66,7 +66,7 @@ export async function completeKitchenOrder(
 
 export async function getCompleteOrderPaymentSummary(orderIds) {
     try {
-        const res = await ApiClient.post("/api/v1/orders/complete-order-payment-summary", {
+        const res = await ApiClient.post("/orders/complete-order-payment-summary", {
             orderIds
         });
         return res;
@@ -77,7 +77,7 @@ export async function getCompleteOrderPaymentSummary(orderIds) {
 
 export async function getInvoiceIdFromOrderId(orderIds) {
     try {
-        const res = await ApiClient.post("/api/v1/orders/get-invoice-id", {
+        const res = await ApiClient.post("/orders/get-invoice-id", {
             orderIds
         });
         return res;

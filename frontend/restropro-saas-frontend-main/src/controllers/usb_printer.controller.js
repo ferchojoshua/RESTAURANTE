@@ -56,7 +56,7 @@ async function detectUSBPrintersFromBackend() {
             console.log("🔍 Frontend: Respuesta del backend (con auth):", response);
         } catch (authError) {
             console.log("⚠️ Frontend: Error con autenticación, intentando ruta de prueba...", authError.message);
-            response = await ApiClient.get(`/api/v1/usb-printer/test-detect?t=${timestamp}`);
+            response = await ApiClient.get(`${API}/usb-printer/test-detect?t=${timestamp}`);
             
             if (response.data?.data?.allPrinters) {
                 response.data = {
@@ -85,7 +85,7 @@ async function detectUSBPrintersFromBackend() {
 // Obtener información de una impresora USB específica
 export async function getUSBPrinterInfo(printerName) {
     try {
-        const response = await ApiClient.get(`/api/v1/usb-printer/info/${encodeURIComponent(printerName)}`);
+        const response = await ApiClient.get(`${API}/usb-printer/info/${encodeURIComponent(printerName)}`);
         return response.data;
     } catch (error) {
         throw error;

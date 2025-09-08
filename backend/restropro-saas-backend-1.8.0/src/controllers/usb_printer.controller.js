@@ -1,4 +1,8 @@
 const { detectUSBPrinters, getUSBPrinterInfo, printToUSB } = require("../services/usb_printer.service");
+const os = require('os');
+const { exec } = require('child_process');
+const { promisify } = require('util');
+const execAsync = promisify(exec);
 
 // Detectar impresoras USB disponibles
 exports.detectUSBPrinters = async (req, res) => {
@@ -78,16 +82,17 @@ exports.printToUSB = async (req, res) => {
         try {
             // Asegurar tablas necesarias
             await conn.query(`CREATE TABLE IF NOT EXISTS print_jobs (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                tenant_id INT NOT NULL,
-                order_id INT NULL,
-                station_id INT NOT NULL,
-                printer_name VARCHAR(255) NULL,
-                content MEDIUMTEXT NOT NULL,
-                status ENUM('pending','printing','completed','failed') DEFAULT 'pending',
-                error_message TEXT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                   id INT AUTO_INCREMENT PRIMARY KEY,
+                    tenant_id INT NOT NULL,
+                    order_id INT,
+                    printer_station_id INT NOT NULL,
+                    printer_name VARCHAR(255),
+                    content TEXT NOT NULL,
+                    status ENUM('pending', 'printing', 'completed', 'failed') DEFAULT 'pending',
+                    error_message TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    FOREIGN KEY (printer_station_id) REFERENCES printer_stations(id) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
 
             await conn.query(`CREATE TABLE IF NOT EXISTS printer_stations (
@@ -133,7 +138,7 @@ exports.printToUSB = async (req, res) => {
 
             // Insertar trabajo de impresión
             const [result] = await conn.query(
-                "INSERT INTO print_jobs (tenant_id, order_id, station_id, printer_name, content, status, created_at, updated_at) VALUES (?, NULL, ?, ?, ?, 'pending', NOW(), NOW())",
+                "INSERT INTO print_jobs (tenant_id, order_id, printer_station_id, printer_name, content, status, created_at, updated_at) VALUES (?, NULL, ?, ?, ?, 'pending', NOW(), NOW())",
                 [tenantId, stationId, targetPrinter, content]
             );
 
@@ -208,6 +213,205 @@ exports.listAllPrinters = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Error detectando impresoras del sistema",
+            error: error.message,
+            platform: process.platform
+        });
+    }
+};
+
+// Detectar impresoras específicas de Windows
+exports.detectWindowsPrinters = async (req, res) => {
+    try {
+        console.log("🔍 Detectando impresoras específicas de Windows...");
+        
+        if (process.platform !== 'win32') {
+            return res.status(400).json({
+                success: false,
+                message: "Este endpoint solo funciona en Windows",
+                platform: process.platform
+            });
+        }
+        
+        const { stdout } = await execAsync('wmic printer get Name,PortName,DriverName,PrinterStatus /format:csv');
+        const lines = stdout.split('\n').filter(line => line.trim() && !line.startsWith('Node'));
+        
+        const printers = lines.map(line => {
+            const parts = line.split(',');
+            if (parts.length >= 4) {
+                const name = parts[3]?.trim();
+                const port = parts[2]?.trim();
+                const driver = parts[1]?.trim();
+                const status = parts[4]?.trim();
+                
+                if (name && name !== 'Name') {
+                    return {
+                        name,
+                        port: port || 'Desconocido',
+                        driver: driver || 'Desconocido',
+                        status: status || 'Desconocido',
+                        platform: 'windows',
+                        type: port?.includes('USB') ? 'usb' : port?.includes('IP') ? 'network' : 'local',
+                        detectedAt: new Date().toISOString()
+                    };
+                }
+            }
+            return null;
+        }).filter(Boolean);
+        
+        return res.status(200).json({
+            success: true,
+            message: "Impresoras de Windows detectadas",
+            printers,
+            count: printers.length,
+            platform: 'windows'
+        });
+        
+    } catch (error) {
+        console.error("❌ Error detectando impresoras de Windows:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Error detectando impresoras de Windows",
+            error: error.message,
+            platform: process.platform
+        });
+    }
+};
+
+// Detectar impresoras específicas de Mac
+exports.detectMacPrinters = async (req, res) => {
+    try {
+        console.log("🔍 Detectando impresoras específicas de Mac...");
+        
+        if (process.platform !== 'darwin') {
+            return res.status(400).json({
+                success: false,
+                message: "Este endpoint solo funciona en macOS",
+                platform: process.platform
+            });
+        }
+        
+        const { stdout } = await execAsync('lpstat -p -d');
+        const lines = stdout.split('\n');
+        const printers = [];
+        
+        for (const line of lines) {
+            if (line.includes('printer')) {
+                const match = line.match(/printer\s+(\S+)\s+is\s+(.+)/);
+                if (match) {
+                    const name = match[1];
+                    const info = match[2];
+                    
+                    printers.push({
+                        name,
+                        port: 'CUPS',
+                        driver: info,
+                        status: info.includes('idle') ? 'Disponible' : 'Ocupado',
+                        platform: 'mac',
+                        type: info.includes('usb') ? 'usb' : info.includes('network') ? 'network' : 'local',
+                        detectedAt: new Date().toISOString()
+                    });
+                }
+            }
+        }
+        
+        return res.status(200).json({
+            success: true,
+            message: "Impresoras de Mac detectadas",
+            printers,
+            count: printers.length,
+            platform: 'mac'
+        });
+        
+    } catch (error) {
+        console.error("❌ Error detectando impresoras de Mac:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Error detectando impresoras de Mac",
+            error: error.message,
+            platform: process.platform
+        });
+    }
+};
+
+// Detectar impresoras específicas de Linux
+exports.detectLinuxPrinters = async (req, res) => {
+    try {
+        console.log("🔍 Detectando impresoras específicas de Linux...");
+        
+        if (process.platform !== 'linux') {
+            return res.status(400).json({
+                success: false,
+                message: "Este endpoint solo funciona en Linux",
+                platform: process.platform
+            });
+        }
+        
+        const { stdout } = await execAsync('lpstat -p -d');
+        const lines = stdout.split('\n');
+        const printers = [];
+        
+        for (const line of lines) {
+            if (line.includes('printer')) {
+                const match = line.match(/printer\s+(\S+)\s+is\s+(.+)/);
+                if (match) {
+                    const name = match[1];
+                    const info = match[2];
+                    
+                    printers.push({
+                        name,
+                        port: 'CUPS',
+                        driver: info,
+                        status: info.includes('idle') ? 'Disponible' : 'Ocupado',
+                        platform: 'linux',
+                        type: info.includes('usb') ? 'usb' : info.includes('network') ? 'network' : 'local',
+                        detectedAt: new Date().toISOString()
+                    });
+                }
+            }
+        }
+        
+        return res.status(200).json({
+            success: true,
+            message: "Impresoras de Linux detectadas",
+            printers,
+            count: printers.length,
+            platform: 'linux'
+        });
+        
+    } catch (error) {
+        console.error("❌ Error detectando impresoras de Linux:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Error detectando impresoras de Linux",
+            error: error.message,
+            platform: process.platform
+        });
+    }
+};
+
+// Endpoint de prueba para detectar impresoras (sin autenticación)
+exports.testDetectPrinters = async (req, res) => {
+    try {
+        console.log("🧪 Test: Detectando impresoras sin autenticación...");
+        
+        const allPrinters = await detectUSBPrinters();
+        
+        return res.status(200).json({
+            success: true,
+            message: "Test: Impresoras detectadas correctamente",
+            data: {
+                allPrinters,
+                count: allPrinters.length,
+                platform: process.platform,
+                detectedAt: new Date().toISOString()
+            }
+        });
+        
+    } catch (error) {
+        console.error("❌ Test: Error detectando impresoras:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Test: Error detectando impresoras",
             error: error.message,
             platform: process.platform
         });

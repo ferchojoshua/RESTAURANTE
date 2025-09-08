@@ -16,14 +16,14 @@ const readline = require('readline');
 // CONFIGURACIÓN
 const CONFIG = {
     // URL del backend en producción
-    BACKEND_URL: 'https://apilimonysai.yeradsystems.com',
+    BACKEND_URL: 'http://localhost:3000',
     
     // Intervalo de consulta en milisegundos (5 segundos)
     POLL_INTERVAL: 5000,
     
-    // Credenciales para autenticación (se pedirán al iniciar)
-    USERNAME: null,
-    PASSWORD: null,
+    // Credenciales para autenticación
+       USERNAME: 'admin@local.test',  // Reemplaza con tu nombre de usuario real
+       PASSWORD: '123456',  // Reemplaza con tu contraseña real
     
     // Archivo para guardar el token de sesión
     TOKEN_FILE: path.join(__dirname, '.print_agent_token'),
@@ -138,29 +138,33 @@ class PrintAgent {
         try {
             this.log('Autenticando con el backend...');
             
-            const response = await fetch(`${CONFIG.BACKEND_URL}/api/v1/auth/login`, {
+            const response = await fetch(`${CONFIG.BACKEND_URL}/api/v1/auth/agent-signin`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
-                    username: this.credentials.username,
-                    password: this.credentials.password
+                    username: 'print_agent',
+                    password: 'agent_password_2025'
                 })
             });
 
             if (!response.ok) {
-                throw new Error(`Error de autenticación: ${response.status} ${response.statusText}`);
+                const errorText = await response.text();
+                throw new Error(`Error de autenticación: ${response.status} ${response.statusText} - ${errorText}`);
             }
 
             const data = await response.json();
-            this.authToken = data.token;
             
-            // Guardar token en archivo para persistencia
-            await fs.writeFile(CONFIG.TOKEN_FILE, this.authToken);
+            if (data.success && data.accessToken) {
+                this.authToken = data.accessToken;
+                // Guardar token en archivo para persistencia
+                await fs.writeFile(CONFIG.TOKEN_FILE, this.authToken);
+                this.log('✅ Autenticación exitosa');
+                return true;
+            }
             
-            this.log('✅ Autenticación exitosa');
-            return true;
+            throw new Error('No se pudo obtener el token de autenticación');
             
         } catch (error) {
             this.log(`❌ Error de autenticación: ${error.message}`, 'ERROR');
@@ -186,9 +190,9 @@ class PrintAgent {
         if (!this.authToken) return false;
         
         try {
-            const response = await fetch(`${CONFIG.BACKEND_URL}/api/v1/printer-routing/stations`, {
+            const response = await fetch(`${CONFIG.BACKEND_URL}/api/printer-routing/stations`, {
                 headers: {
-                    'Authorization': `Bearer ${this.authToken}`
+                    'x-agent-token': this.authToken
                 }
             });
 
@@ -224,9 +228,9 @@ class PrintAgent {
     // Obtener trabajos de impresión pendientes
     async getPendingPrintJobs() {
         try {
-            const response = await fetch(`${CONFIG.BACKEND_URL}/api/v1/printer-routing/jobs/pending`, {
+            const response = await fetch(`${CONFIG.BACKEND_URL}/api/printer-routing/jobs/pending`, {
                 headers: {
-                    'Authorization': `Bearer ${this.authToken}`
+                    'x-agent-token': this.authToken
                 }
             });
 
@@ -254,7 +258,7 @@ class PrintAgent {
             const response = await fetch(`${CONFIG.BACKEND_URL}/api/v1/printer-routing/jobs/${jobId}/complete`, {
                 method: 'POST',
                 headers: {
-                    'Authorization': `Bearer ${this.authToken}`,
+                    'x-agent-token': this.authToken,
                     'Content-Type': 'application/json'
                 }
             });
@@ -272,7 +276,7 @@ class PrintAgent {
             const response = await fetch(`${CONFIG.BACKEND_URL}/api/v1/printer-routing/jobs/${jobId}/failed`, {
                 method: 'POST',
                 headers: {
-                    'Authorization': `Bearer ${this.authToken}`,
+                    'x-agent-token': this.authToken,
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({ errorMessage })
@@ -380,15 +384,23 @@ class PrintAgent {
         // Intentar cargar credenciales guardadas
         const hasCredentials = await this.loadSavedCredentials();
         
-        // Si no hay credenciales guardadas, solicitarlas
+        // Si no hay credenciales guardadas, usar las del CONFIG
         if (!hasCredentials) {
-            console.log('\n🔐 === AUTENTICACIÓN REQUERIDA ===');
-            console.log('Ingresa tus credenciales de administrador del sistema:');
-            this.credentials = await this.promptCredentials();
-            console.log(''); // Línea en blanco
-            
-            // Ofrecer guardar credenciales
-            await this.saveCredentials();
+            if (CONFIG.USERNAME && CONFIG.PASSWORD) {
+                this.log('Usando credenciales configuradas');
+                this.credentials = {
+                    username: CONFIG.USERNAME,
+                    password: CONFIG.PASSWORD
+                };
+            } else {
+                console.log('\n🔐 === AUTENTICACIÓN REQUERIDA ===');
+                console.log('Ingresa tus credenciales de administrador del sistema:');
+                this.credentials = await this.promptCredentials();
+                console.log(''); // Línea en blanco
+                
+                // Ofrecer guardar credenciales
+                await this.saveCredentials();
+            }
         }
 
         // Intentar cargar token guardado
@@ -448,7 +460,12 @@ async function main() {
     console.log('🖨️ =====================================');
     console.log('');
 
-    // Ya no necesitamos verificar credenciales hardcodeadas
+    // Verificar si hay credenciales configuradas
+    if (!CONFIG.USERNAME || !CONFIG.PASSWORD) {
+        console.log('❌ERROR: Debes configurar USERNAME y PASSWORD en el archivo');
+        console.log('Edita las líneas 18-19 con tus credenciales reales');
+        process.exit(1);
+    }
 
     const agent = new PrintAgent();
     setupSignalHandlers(agent);

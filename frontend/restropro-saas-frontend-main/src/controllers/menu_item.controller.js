@@ -37,7 +37,7 @@ export async function getMenuItem(id) {
 
 export async function addMenuItem(title, description, price, netPrice, categoryId, taxId) {
   try {
-    const response = await ApiClient.post("/api/v1/menu-items/add", {
+    const response = await ApiClient.post("/menu-items/add", {
       title,
       description,
       price,
@@ -161,7 +161,7 @@ export async function deleteMenuItemAddon(itemId, addonId) {
 
 export async function changeMenuItemVisibility(id, isEnabled) {
   try {
-    const response = await ApiClient.patch(`/api/v1/menu-items/change-visibility/${id}`, {
+    const response = await ApiClient.patch(`/menu-items/change-visibility/${id}`, {
       isEnabled
     });
     return response;
@@ -195,7 +195,7 @@ export async function updateMenuItemRecipeItem({id: recipeItemId, menuItemId, va
 
 export async function deleteRecipeItem(id, recipeItemId, recipeItemVariantId, recipeItemAddonId) {
   try {
-    let url = `/api/v1/menu-items/recipe/${id}/delete/${recipeItemId}`;
+    let url = `/menu-items/recipe/${id}/delete/${recipeItemId}`;
     const params = new URLSearchParams();
 
     if (recipeItemVariantId) params.append("variant", recipeItemVariantId);

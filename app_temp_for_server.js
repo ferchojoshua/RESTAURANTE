@@ -30,6 +30,7 @@ const qrMenuRoutes = require("./routes/qrmenu.routes")
 const feedbackRoutes = require("./routes/feedback.routes")
 const superAdminRoutes = require("./routes/superadmin.routes")
 const inventoryRoutes = require("./routes/inventory.routes");
+const printerRoutingRoutes = require("./src/routes/printer_routing.routes");
 
 
 
@@ -121,11 +122,13 @@ app.use("/api/v1/qrmenu", qrMenuRoutes);
 app.use("/api/v1/feedback", feedbackRoutes);
 app.use("/api/v1/superadmin", superAdminRoutes);
 app.use("/api/v1/inventory", inventoryRoutes);
+app.use("/api/v1/cash-register", cashRegisterRoutes);
+
 
 // COMENTADO TEMPORALMENTE PARA ESTABILIZAR SERVIDOR
 // app.use("/api/v1/cash-register", cashRegisterRoutes);
 // app.use("/api/v1/split-bill", splitBillRoutes);
-// app.use("/api/v1/printer-routing", printerRoutingRoutes);
+app.use("/api/v1/printer-routing", printerRoutingRoutes);
 // routes
 
 app.get("/", (req, res)=>{

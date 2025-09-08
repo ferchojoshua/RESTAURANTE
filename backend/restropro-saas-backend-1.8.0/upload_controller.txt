@@ -1,0 +1,5 @@
+user root Yeradsystem0512..
+binary
+cd /srv/restropro/backend/restropro-saas-backend-1.8.0/src/controllers
+put src\controllers\printer_routing.controller.js
+quit

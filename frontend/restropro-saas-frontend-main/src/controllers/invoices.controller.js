@@ -37,7 +37,7 @@ export async function getInvoiceOrders(invoiceId, orderIds) {
 
 export async function searchInvoices(query) {
   try {
-    const response = await ApiClient.get(`/api/v1/invoices/search?q=${query}`);
+    const response = await ApiClient.get(`${API}/invoices/search?q=${query}`);
     return response;
   } catch (error) {
     throw error;

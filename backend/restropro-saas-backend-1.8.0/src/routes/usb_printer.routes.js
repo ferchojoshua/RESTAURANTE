@@ -10,7 +10,11 @@ const {
     detectUSBPrinters,
     getUSBPrinterInfo,
     printToUSB,
-    listAllPrinters
+    listAllPrinters,
+    detectWindowsPrinters,
+    detectMacPrinters,
+    detectLinuxPrinters,
+    testDetectPrinters
 } = require("../controllers/usb_printer.controller");
 
 const router = Router();
@@ -253,5 +257,41 @@ router.get(
     authorize([SCOPES.SETTINGS]),
     listAllPrinters
 );
+
+// Detectar impresoras específicas de Windows
+router.get(
+    "/detect/windows",
+    isLoggedIn,
+    isAuthenticated,
+    isSubscriptionActive,
+    authorize([SCOPES.SETTINGS]),
+    detectWindowsPrinters
+);
+
+// Detectar impresoras específicas de Mac
+router.get(
+    "/detect/mac",
+    isLoggedIn,
+    isAuthenticated,
+    isSubscriptionActive,
+    authorize([SCOPES.SETTINGS]),
+    detectMacPrinters
+);
+
+// Detectar impresoras específicas de Linux
+router.get(
+    "/detect/linux",
+    isLoggedIn,
+    isAuthenticated,
+    isSubscriptionActive,
+    authorize([SCOPES.SETTINGS]),
+    detectLinuxPrinters
+);
+
+// Rutas de prueba sin autenticación para desarrollo
+router.get("/test-detect-platform", testDetectPrinters);
+router.get("/test-detect/windows", detectWindowsPrinters);
+router.get("/test-detect/mac", detectMacPrinters);
+router.get("/test-detect/linux", detectLinuxPrinters);
 
 module.exports = router;

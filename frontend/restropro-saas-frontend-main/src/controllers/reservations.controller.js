@@ -27,7 +27,7 @@ export function useReservations({ type, from = null, to = null }) {
 
 export async function searchReservations(query) {
   try {
-    const response = await ApiClient.get(`/api/v1/reservations/search?q=${query}`);
+    const response = await ApiClient.get(`${API}/reservations/search?q=${query}`);
     return response;
   } catch (error) {
     throw error;

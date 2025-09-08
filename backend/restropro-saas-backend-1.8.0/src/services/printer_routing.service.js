@@ -1,8 +1,15 @@
-const db = require("../config/database");
-const { promisify } = require('util');
+const { getMySqlPromiseConnection } = require("../config/mysql.db");
 
-// Promisificar métodos de la base de datos
-const query = promisify(db.query).bind(db);
+// Helper function to execute queries
+const query = async (sql, params) => {
+    const conn = await getMySqlPromiseConnection();
+    try {
+        const [result] = await conn.query(sql, params);
+        return result;
+    } finally {
+        conn.release();
+    }
+};
 
 // Función auxiliar para convertir claves de camelCase a snake_case
 const toSnakeCase = (obj) => {
@@ -165,7 +172,7 @@ const deletePrinterStationDB = async (tenantId, stationId) => {
 // Obtener asignaciones de categorías
 const getCategoryAssignmentsDB = async (tenantId) => {
     try {
-        // Crear tabla si no existe
+        // Crear tabla si no existe - CORREGIDA: agregar columna station_id faltante
         const createTableSql = `
             CREATE TABLE IF NOT EXISTS category_printer_assignments (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -174,14 +181,33 @@ const getCategoryAssignmentsDB = async (tenantId) => {
                 station_id INT NOT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                UNIQUE KEY unique_category_assignment (tenant_id, category_id),
-                FOREIGN KEY (station_id) REFERENCES printer_stations(id) ON DELETE CASCADE
+                UNIQUE KEY unique_category_assignment (tenant_id, category_id)
             )
         `;
         await query(createTableSql);
+        
+        // Verificar si la columna station_id existe, si no, agregarla
+        const checkColumnSql = `
+            SELECT COLUMN_NAME 
+            FROM INFORMATION_SCHEMA.COLUMNS 
+            WHERE TABLE_NAME = 'category_printer_assignments' 
+            AND COLUMN_NAME = 'station_id'
+            AND TABLE_SCHEMA = DATABASE()
+        `;
+        const columnExists = await query(checkColumnSql);
+        
+        if (columnExists.length === 0) {
+            console.log('⚠️ Agregando columna station_id faltante...');
+            const addColumnSql = `
+                ALTER TABLE category_printer_assignments 
+                ADD COLUMN station_id INT NOT NULL DEFAULT 1
+            `;
+            await query(addColumnSql);
+            console.log('✅ Columna station_id agregada exitosamente');
+        }
 
         const sql = `
-            SELECT cpa.*, ps.station_name, c.name as category_name 
+            SELECT cpa.*, ps.station_name, c.title as category_name 
             FROM category_printer_assignments cpa
             LEFT JOIN printer_stations ps ON cpa.station_id = ps.id
             LEFT JOIN categories c ON cpa.category_id = c.id
@@ -232,14 +258,14 @@ const createPrintJobsForOrderDB = async (tenantId, orderData) => {
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 tenant_id INT NOT NULL,
                 order_id INT,
-                station_id INT NOT NULL,
+                printer_station_id INT NOT NULL,
                 printer_name VARCHAR(255),
                 content TEXT NOT NULL,
                 status ENUM('pending', 'printing', 'completed', 'failed') DEFAULT 'pending',
                 error_message TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                FOREIGN KEY (station_id) REFERENCES printer_stations(id) ON DELETE CASCADE
+                FOREIGN KEY (printer_station_id) REFERENCES printer_stations(id) ON DELETE CASCADE
             )
         `;
         await query(createTableSql);
@@ -262,9 +288,9 @@ const createPrintJobsForOrderDB = async (tenantId, orderData) => {
         if (receiptStation) {
             const receiptContent = generateReceiptContent(orderData);
             const insertSql = `
-                INSERT INTO print_jobs (tenant_id, order_id, station_id, printer_name, content, status)
-                VALUES (?, ?, ?, ?, ?, 'pending')
-            `;
+                    INSERT INTO print_jobs (tenant_id, order_id, printer_station_id, printer_name, content, status)
+                    VALUES (?, ?, ?, ?, ?, 'pending')
+                `;
             const result = await query(insertSql, [
                 tenantId, orderId, receiptStation.id, receiptStation.usb_printer_name, receiptContent
             ]);
@@ -276,8 +302,8 @@ const createPrintJobsForOrderDB = async (tenantId, orderData) => {
             const kitchenStation = activeStations.find(s => s.station_type === 'kitchen');
             if (kitchenStation) {
                 const kitchenContent = generateKitchenTicketContent(orderData);
-                const insertSql = `
-                    INSERT INTO print_jobs (tenant_id, order_id, station_id, printer_name, content, status)
+               const insertSql = `
+                    INSERT INTO print_jobs (tenant_id, order_id, printer_station_id, printer_name, content, status)
                     VALUES (?, ?, ?, ?, ?, 'pending')
                 `;
                 const result = await query(insertSql, [
@@ -300,13 +326,13 @@ const getPendingPrintJobsDB = async (tenantId, stationId = null) => {
         let sql = `
             SELECT pj.*, ps.station_name, ps.usb_printer_name
             FROM print_jobs pj
-            LEFT JOIN printer_stations ps ON pj.station_id = ps.id
+            LEFT JOIN printer_stations ps ON pj.printer_station_id = ps.id
             WHERE pj.tenant_id = ? AND pj.status = 'pending'
         `;
         const params = [tenantId];
 
         if (stationId) {
-            sql += ` AND pj.station_id = ?`;
+            sql += ` AND pj.printer_station_id = ?`;
             params.push(stationId);
         }
 

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, Suspense } from "react";
+import ErrorBoundary from "./components/ErrorBoundary";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import PrivateRoute from "./helpers/PrivateRoute";
@@ -64,15 +65,34 @@ import CashRegisterPage from "./views/CashRegisterPage";
 import PrinterRoutingPage from "./views/SettingsViews/PrinterRoutingPage";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import MyToaster from "./components/MyToaster";
+import LoadingFallback from "./components/LoadingFallback";
+
 export default function App() {
   const [isNavbarCollapsed, setIsNavbarCollapsed] = useState(
     getIsNavbarCollapsed()
   );
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    // Simular un tiempo de carga mínimo para evitar parpadeos
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 300);
+    
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Si está cargando, mostrar el componente de carga
+  if (isLoading) {
+    return <LoadingFallback />;
+  }
 
   return (
-    <SocketProvider>
-    <ThemeProvider>
-    <NavbarContext.Provider value={[isNavbarCollapsed, setIsNavbarCollapsed]}>
+    <ErrorBoundary>
+      <Suspense fallback={<LoadingFallback />}>
+        <SocketProvider>
+          <ThemeProvider>
+            <NavbarContext.Provider value={[isNavbarCollapsed, setIsNavbarCollapsed]}>
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<LoginPage />} />
@@ -308,8 +328,10 @@ export default function App() {
         {/* <Toaster  /> */}
         <MyToaster />
       </BrowserRouter>
-    </NavbarContext.Provider>
-    </ThemeProvider>
-    </SocketProvider>
+            </NavbarContext.Provider>
+          </ThemeProvider>
+        </SocketProvider>
+      </Suspense>
+    </ErrorBoundary>
   );
 }

@@ -1,10 +1,26 @@
 import ApiClient from "../helpers/ApiClient";
+import { getAuthenticationError, checkAuthenticationStatus } from "../helpers/AuthStatus";
 
 export async function getPrinterStations() {
     try {
         const response = await ApiClient.get("/api/v1/printer-routing/stations");
+        console.log('📡 Respuesta getPrinterStations:', response);
         return response;
     } catch (error) {
+        console.error('❌ Error en getPrinterStations:', error);
+        
+        // Verificar estado de autenticación en caso de error
+        const authStatus = checkAuthenticationStatus();
+        console.log('🔐 Estado de autenticación:', authStatus);
+        
+        // Devolver un objeto de respuesta para evitar errores no controlados
+        if (error.response?.status === 401) {
+            throw new Error('Error de autenticación - Por favor, inicia sesión nuevamente');
+        } else if (error.response?.status === 403) {
+            throw new Error('Sin permisos para acceder a las estaciones');
+        } else if (error.response?.status >= 500) {
+            throw new Error('Error del servidor al obtener estaciones');
+        }
         throw error;
     }
 }
@@ -65,15 +81,37 @@ export async function deletePrinterStation(stationId) {
         const response = await ApiClient.delete(`/api/v1/printer-routing/stations/${stationId}`);
         return response;
     } catch (error) {
-        throw error;
+        console.error('❌ Error al eliminar estación:', error);
+        // Devolver un objeto de respuesta para evitar errores no controlados
+        return {
+            data: {
+                success: false,
+                message: error.response?.data?.message || "Error al eliminar estación"
+            }
+        };
     }
 }
 
 export async function getCategoryAssignments() {
     try {
         const response = await ApiClient.get("/api/v1/printer-routing/assignments");
+        console.log('📡 Respuesta getCategoryAssignments:', response);
         return response;
     } catch (error) {
+        console.error('❌ Error en getCategoryAssignments:', error);
+        
+        // Verificar estado de autenticación en caso de error
+        const authStatus = checkAuthenticationStatus();
+        console.log('🔐 Estado de autenticación:', authStatus);
+        
+        // Devolver un objeto de respuesta para evitar errores no controlados
+        if (error.response?.status === 401) {
+            throw new Error('Error de autenticación - Por favor, inicia sesión nuevamente');
+        } else if (error.response?.status === 403) {
+            throw new Error('Sin permisos para acceder a las asignaciones');
+        } else if (error.response?.status >= 500) {
+            throw new Error('Error del servidor al obtener asignaciones');
+        }
         throw error;
     }
 }

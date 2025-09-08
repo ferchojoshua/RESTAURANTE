@@ -1,26 +1,18 @@
 const router = require("express").Router();
-const { isAgentAuthenticated } = require("../middlewares/auth.middleware");
-const {
-    getPendingPrintJobs,
-    markPrintJobCompleted,
-    markPrintJobFailed,
-    processPendingPrintJobs // Nueva función para que el agente inicie el procesamiento
-} = require("../controllers/printer_routing.controller");
-
-// Aplicar middleware de autenticación del agente
-router.use(isAgentAuthenticated);
+const { isAgentAuthenticated } = require("../middlewares/agent_auth.middleware");
+const printerRoutingController = require("../controllers/printer_routing.controller");
 
 // Rutas para el agente de impresión
 // Obtener trabajos de impresión pendientes para el agente
-router.get("/jobs/pending", getPendingPrintJobs);
+router.get("/jobs/pending", [isAgentAuthenticated, printerRoutingController.getPendingPrintJobs]);
 
 // Marcar trabajo de impresión como completado
-router.put("/jobs/:jobId/complete", markPrintJobCompleted);
+// router.put("/jobs/:jobId/complete", [isAgentAuthenticated, printerRoutingController.markPrintJobCompleted]);
 
 // Marcar trabajo de impresión como fallido
-router.put("/jobs/:jobId/failed", markPrintJobFailed);
+// router.put("/jobs/:jobId/failed", [isAgentAuthenticated, printerRoutingController.markPrintJobFailed]);
 
-// Ruta para que el agente inicie el procesamiento de trabajos (endpoint de conveniencia)
-router.post("/jobs/process", processPendingPrintJobs);
+// Ruta para que el agente inicie el procesamiento de trabajos
+// router.post("/jobs/process", [isAgentAuthenticated, printerRoutingController.processPrintJobs]);
 
 module.exports = router;

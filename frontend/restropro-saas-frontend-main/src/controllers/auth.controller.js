@@ -5,9 +5,8 @@ import { clearUserDetailsInLocalStorage } from "../helpers/UserDetails";
 import useSWR from "swr";
 
 export async function signIn(username, password) {
-    axios.defaults.withCredentials = true;
     try {
-        const response = await axios.post(`${API}/api/v1/auth/signin`, {
+        const response = await ApiClient.post(`/api/v1/auth/signin`, {
             username, password
         });
 
@@ -18,9 +17,8 @@ export async function signIn(username, password) {
 }
 
 export async function signUp(biz_name, username, password) {
-    axios.defaults.withCredentials = true;
     try {
-        const response = await axios.post(`${API}/api/v1/auth/signup`, {
+        const response = await ApiClient.post(`/api/v1/auth/signup`, {
             biz_name, username, password
         });
 
@@ -31,9 +29,8 @@ export async function signUp(biz_name, username, password) {
 }
 
 export async function signOut() {
-    axios.defaults.withCredentials = true;
     try {
-        const response = await ApiClient.post(`${API}/api/v1/auth/signout`);
+        const response = await ApiClient.post(`/api/v1/auth/signout`);
 
         clearUserDetailsInLocalStorage();
 
@@ -44,9 +41,8 @@ export async function signOut() {
 }
 
 export async function forgotPassword(email) {
-    axios.defaults.withCredentials = true;
     try {
-        const response = await axios.post(`${API}/api/v1/auth/forgot-password`, {
+        const response = await ApiClient.post(`/api/v1/auth/forgot-password`, {
             username: email
         });
 
@@ -57,9 +53,8 @@ export async function forgotPassword(email) {
 }
 
 export async function resetPassword(token, password) {
-    axios.defaults.withCredentials = true;
     try {
-        const response = await axios.post(`${API}/api/v1/auth/reset-password/${token}`, {
+        const response = await ApiClient.post(`/api/v1/auth/reset-password/${token}`, {
             password
         });
 
@@ -70,9 +65,8 @@ export async function resetPassword(token, password) {
 }
 
 export async function getStripeSubscriptionURL(productLookupKey) {
-    axios.defaults.withCredentials = true;
     try {
-        const response = await ApiClient.post(`${API}/api/v1/auth/stripe-product-lookup`, {
+        const response = await ApiClient.post(`/api/v1/auth/stripe-product-lookup`, {
             id: productLookupKey
         });
         return response;
@@ -96,9 +90,8 @@ export function useSubscriptionDetails() {
 }
 
 export async function cancelSubscription(subscriptionId) {
-    axios.defaults.withCredentials = true;
     try {
-        const response = await ApiClient.post(`${API}/api/v1/auth/cancel-subscription`, {
+        const response = await ApiClient.post(`/api/v1/auth/cancel-subscription`, {
             id: subscriptionId
         });
         return response;

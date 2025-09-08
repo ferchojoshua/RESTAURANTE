@@ -35,6 +35,7 @@ const splitBillRoutes = require("./routes/split_bill.routes");
 const printerRoutingRoutes = require("./routes/printer_routing.routes");
 const usbPrinterRoutes = require("./routes/usb_printer.routes");
 const printerAgentRoutes = require("./routes/printer_agent.routes"); // Importar las nuevas rutas del agente
+const printerSyncRoutes = require("./routes/printer_sync.routes"); // Importar las rutas de sincronización automática
 // routes import
 
 
@@ -57,8 +58,8 @@ const app = express();
 //   message: "You exceeded limits! hold on",
 // });
 
-// CORS allow-list: FRONTEND_DOMAIN plus optional extra origins via env
-var corsWhitelist = [CONFIG.FRONTEND_DOMAIN];
+// CORS HABILITADO PARA DESARROLLO LOCAL
+var corsWhitelist = [CONFIG.FRONTEND_DOMAIN, 'https://restlimonysal.yeradsystems.com', 'http://localhost:5173'];
 try {
   const extraOrigins = (process.env.CORS_EXTRA_ORIGINS || "")
     .split(",")
@@ -70,12 +71,17 @@ try {
 var corsOptions = {
   credentials: true,
   origin: function (origin, callback) {
-    if (corsWhitelist.indexOf(origin) !== -1 || !origin) {
+    const isLocalhost = !!origin && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+    if (!origin || corsWhitelist.indexOf(origin) !== -1 || isLocalhost) {
       callback(null, true);
     } else {
+      console.log('CORS bloqueado para origen:', origin);
+      console.log('Orígenes permitidos:', corsWhitelist);
       callback(new Error("Not allowed by CORS"));
     }
   },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-agent-token']
 };
 
 i18n.configure({
@@ -86,8 +92,8 @@ i18n.configure({
   queryParameter: 'lang',
 });
 
-app.use(cors(corsOptions));
 app.use(cookieParser());
+app.use(cors(corsOptions)); // CORS habilitado para desarrollo local
 app.use(i18n.init);
 app.use(userAgent.express());
 app.use('/api/v1/auth/stripe-webhook', express.raw({ type: 'application/json' }));
@@ -129,6 +135,7 @@ app.use("/api/v1/split-bill", splitBillRoutes);
 app.use("/api/v1/printer-routing", printerRoutingRoutes);
 app.use("/api/v1/usb-printer", usbPrinterRoutes);
 app.use("/api/v1/printer-agent", printerAgentRoutes); // Usar las nuevas rutas del agente
+app.use("/api/v1/printer-sync", printerSyncRoutes); // Usar las rutas de sincronización automática
 // routes
 
 app.get("/", (req, res)=>{

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Login Flow</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        .button:hover { background: #0056b3; }
+        .result { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 3px; white-space: pre-wrap; }
+        .error { background: #f8d7da; color: #721c24; }
+        .success { background: #d4edda; color: #155724; }
+        .warning { background: #fff3cd; color: #856404; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Test Login Flow Completo</h1>
+        
+        <div class="section">
+            <h2>1. Login Completo</h2>
+            <button class="button" onclick="testCompleteLogin()">Hacer Login Completo</button>
+            <div id="loginResult" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h2>2. Verificar Estado de Autenticación</h2>
+            <button class="button" onclick="testAuthenticationState()">Verificar Estado</button>
+            <div id="authStateResult" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h2>3. Simular Verificación de Rutas</h2>
+            <button class="button" onclick="testRouteProtection()">Verificar Rutas</button>
+            <div id="routeResult" class="result"></div>
+        </div>
+        
+        <div class="section">
+            <h2>4. Test de Dashboard API</h2>
+            <button class="button" onclick="testDashboardAPI()">Probar Dashboard API</button>
+            <div id="dashboardAPIResult" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        // Simular las funciones del frontend
+        function isUserAuthenticated() {
+            const restroAuthenticated = document.cookie.includes("restroprosaas__authenticated=");
+            return restroAuthenticated;
+        }
+        
+        function saveUserDetailsInLocalStorage(user) {
+            localStorage.setItem('restroprosaas_user', JSON.stringify(user));
+        }
+        
+        function getUserDetailsInLocalStorage() {
+            const userStr = localStorage.getItem('restroprosaas_user');
+            return userStr ? JSON.parse(userStr) : null;
+        }
+        
+        function clearUserDetailsInLocalStorage() {
+            localStorage.removeItem('restroprosaas_user');
+        }
+        
+        async function testCompleteLogin() {
+            const resultDiv = document.getElementById('loginResult');
+            resultDiv.innerHTML = 'Iniciando login completo...';
+            
+            try {
+                // Paso 1: Limpiar datos anteriores
+                clearUserDetailsInLocalStorage();
+                
+                // Paso 2: Hacer login
+                const response = await fetch('http://localhost:3002/api/v1/auth/signin', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        username: 'admin@local.test',
+                        password: '123456'
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    // Paso 3: Guardar datos del usuario
+                    saveUserDetailsInLocalStorage(data.user);
+                    
+                    // Paso 4: Verificar autenticación
+                    const isAuth = isUserAuthenticated();
+                    const userData = getUserDetailsInLocalStorage();
+                    
+                    let result = '✅ LOGIN EXITOSO\n\n';
+                    result += `Respuesta del servidor:\n${JSON.stringify(data, null, 2)}\n\n`;
+                    result += `Usuario autenticado: ${isAuth ? 'SÍ' : 'NO'}\n`;
+                    result += `Datos en localStorage:\n${JSON.stringify(userData, null, 2)}\n\n`;
+                    
+                    // Paso 5: Simular lógica de redirección
+                    const { role, scope } = userData;
+                    let redirectTo = '';
+                    
+                    if (role === "admin") {
+                        redirectTo = "/dashboard/home";
+                    } else {
+                        const userScopes = scope.split(",");
+                        if (userScopes.includes("dashboard")) {
+                            redirectTo = "/dashboard/home";
+                        } else {
+                            redirectTo = "/dashboard/profile";
+                        }
+                    }
+                    
+                    result += `Redirección calculada: ${redirectTo}\n`;
+                    result += `Rol: ${role}\n`;
+                    result += `Scopes: ${scope}\n`;
+                    
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = result;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ Error en login: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ Error: ${error.message}`;
+            }
+        }
+        
+        function testAuthenticationState() {
+            const resultDiv = document.getElementById('authStateResult');
+            
+            // Verificar cookies
+            const cookies = document.cookie;
+            const authCookie = cookies.includes("restroprosaas__authenticated=");
+            const accessToken = cookies.includes("accessToken=");
+            const refreshToken = cookies.includes("refreshToken=");
+            
+            // Verificar localStorage
+            const userData = getUserDetailsInLocalStorage();
+            
+            // Simular PrivateRoute
+            const privateRouteAuth = isUserAuthenticated();
+            
+            // Simular ScopeProtectedRoute
+            let scopeProtectionResult = 'N/A';
+            if (userData) {
+                const role = userData.role;
+                const scope = userData.scope;
+                
+                if (role === "admin") {
+                    scopeProtectionResult = 'ACCESO PERMITIDO (Admin)';
+                } else {
+                    const userScopes = scope ? scope.split(",") : [];
+                    const hasDashboardScope = userScopes.includes("dashboard");
+                    scopeProtectionResult = hasDashboardScope ? 'ACCESO PERMITIDO (Scope)' : 'ACCESO DENEGADO';
+                }
+            } else {
+                scopeProtectionResult = 'ACCESO DENEGADO (Sin datos de usuario)';
+            }
+            
+            let result = 'ESTADO DE AUTENTICACIÓN:\n\n';
+            result += `Cookies:\n`;
+            result += `  - restroprosaas__authenticated: ${authCookie ? '✅' : '❌'}\n`;
+            result += `  - accessToken: ${accessToken ? '✅' : '❌'}\n`;
+            result += `  - refreshToken: ${refreshToken ? '✅' : '❌'}\n\n`;
+            result += `LocalStorage:\n`;
+            result += `  - Datos de usuario: ${userData ? '✅' : '❌'}\n`;
+            if (userData) {
+                result += `  - Rol: ${userData.role}\n`;
+                result += `  - Scope: ${userData.scope}\n`;
+            }
+            result += `\nVerificaciones de Rutas:\n`;
+            result += `  - PrivateRoute: ${privateRouteAuth ? '✅ PERMITIDO' : '❌ DENEGADO'}\n`;
+            result += `  - ScopeProtectedRoute (Dashboard): ${scopeProtectionResult}\n`;
+            
+            if (privateRouteAuth && userData && scopeProtectionResult.includes('PERMITIDO')) {
+                resultDiv.className = 'result success';
+            } else if (privateRouteAuth || userData) {
+                resultDiv.className = 'result warning';
+            } else {
+                resultDiv.className = 'result error';
+            }
+            
+            resultDiv.innerHTML = result;
+        }
+        
+        function testRouteProtection() {
+            const resultDiv = document.getElementById('routeResult');
+            
+            const userData = getUserDetailsInLocalStorage();
+            
+            if (!userData) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = '❌ No hay datos de usuario en localStorage. Haz login primero.';
+                return;
+            }
+            
+            const routes = [
+                { path: '/dashboard', scope: 'dashboard' },
+                { path: '/dashboard/home', scope: 'dashboard' },
+                { path: '/dashboard/pos', scope: 'pos' },
+                { path: '/dashboard/orders', scope: 'orders' },
+                { path: '/dashboard/kitchen', scope: 'kitchen' },
+                { path: '/dashboard/customers', scope: 'customers' },
+                { path: '/dashboard/reports', scope: 'reports' },
+                { path: '/dashboard/settings', scope: 'settings' }
+            ];
+            
+            const { role, scope } = userData;
+            const userScopes = scope ? scope.split(',') : [];
+            
+            let result = `VERIFICACIÓN DE RUTAS PARA: ${userData.name} (${role})\n`;
+            result += `Scopes disponibles: ${scope}\n\n`;
+            
+            routes.forEach(route => {
+                let access = 'DENEGADO';
+                
+                if (role === 'admin') {
+                    access = 'PERMITIDO (Admin)';
+                } else if (userScopes.includes(route.scope)) {
+                    access = 'PERMITIDO (Scope)';
+                }
+                
+                result += `${route.path}: ${access}\n`;
+            });
+            
+            resultDiv.className = 'result success';
+            resultDiv.innerHTML = result;
+        }
+        
+        async function testDashboardAPI() {
+            const resultDiv = document.getElementById('dashboardAPIResult');
+            resultDiv.innerHTML = 'Probando acceso al API del dashboard...';
+            
+            try {
+                const response = await fetch('http://localhost:3002/api/v1/dashboard', {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `✅ API Dashboard accesible:\n${JSON.stringify(data, null, 2)}`;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ Error en API Dashboard: ${response.status}\n${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ Error: ${error.message}`;
+            }
+        }
+        
+        // Auto-verificar estado al cargar
+        window.onload = function() {
+            testAuthenticationState();
+        };
+    </script>
+</body>
+</html>

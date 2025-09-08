@@ -16,7 +16,7 @@ export function useKitchenOrders() {
 
 export async function getKitchenOrders() {
   try {
-    const res = await ApiClient.get("/api/v1/kitchen");
+    const res = await ApiClient.get("/kitchen");
     return res;
   } catch (error) {
     throw error;

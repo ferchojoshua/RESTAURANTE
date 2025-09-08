@@ -11,7 +11,7 @@ export async function getFeedbackInit() {
 
 export async function getFeedbacks(type, from = null, to = null) {
     try {
-      const res = await ApiClient.get(`/api/v1/feedback/filter?type=${type}&from=${from}&to=${to}`);
+      const res = await ApiClient.get(`${API}/feedback/filter?type=${type}&from=${from}&to=${to}`);
       return res;
     } catch (error) {
       throw error;
@@ -20,7 +20,7 @@ export async function getFeedbacks(type, from = null, to = null) {
 
 export async function searchFeedbacks(q) {
     try {
-      const res = await ApiClient.get(`/api/v1/feedback/search?q=${q}`);
+      const res = await ApiClient.get(`${API}/feedback/search?q=${q}`);
       return res;
     } catch (error) {
       throw error;

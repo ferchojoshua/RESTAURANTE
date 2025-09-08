@@ -16,7 +16,7 @@ export function useStoreSettings() {
 
 export async function saveStoreSettings(storeName, address, phone, email, currency, image, isQRMenuEnabled , isQROrderEnabled, isFeedbackEnabled) {
   try {
-    const response = await ApiClient.post("/api/v1/settings/store-setting", {
+    const response = await ApiClient.post("/settings/store-setting", {
       storeName, address, phone, email, currency, image,
       isQRMenuEnabled, isQROrderEnabled, isFeedbackEnabled
     });
@@ -28,7 +28,7 @@ export async function saveStoreSettings(storeName, address, phone, email, curren
 
 export async function uploadStoreImage(formData) {
   try {
-    const response = await ApiClient.post("/api/v1/settings/store-setting/upload-store-image", formData);
+    const response = await ApiClient.post("/settings/store-setting/upload-store-image", formData);
     return response;
   } catch (error) {
     throw error;
@@ -37,7 +37,7 @@ export async function uploadStoreImage(formData) {
 
 export async function deleteStoreImage(uniqueId) {
   try {
-    const response = await ApiClient.post("/api/v1/settings/store-setting/delete-store-image", {
+    const response = await ApiClient.post("/settings/store-setting/delete-store-image", {
       uniqueId
     });
     return response;
@@ -48,7 +48,7 @@ export async function deleteStoreImage(uniqueId) {
 
 export async function getServiceCharge() {
   try {
-    const response = await ApiClient.get(`/api/v1/settings/store-setting/service-charge`)
+    const response = await ApiClient.get(`${API}/settings/store-setting/service-charge`)
     return response;
   } catch (error) {
     throw error;
@@ -80,7 +80,7 @@ export function usePrintSettings() {
 
 export async function savePrintSettings(pageFormat, header, footer, showNotes, isEnablePrint, showStoreDetails, showCustomerDetails, printToken) {
   try {
-    const response = await ApiClient.post("/api/v1/settings/print-setting", {
+    const response = await ApiClient.post("/settings/print-setting", {
       pageFormat, header, footer, showNotes, isEnablePrint, showStoreDetails, printToken, showCustomerDetails
     });
     return response;
@@ -102,7 +102,7 @@ export function usePaymentTypes() {
 
 export async function addNewPaymentType(title, isActive, icon) {
   try {
-    const response = await ApiClient.post("/api/v1/settings/payment-types/add", {
+    const response = await ApiClient.post("/settings/payment-types/add", {
       title,
       isActive,
       icon

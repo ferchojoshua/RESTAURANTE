@@ -16,7 +16,7 @@ export function useCustomers({ page = 1, perPage = 10, filter = "" }) {
 
 export async function searchCustomer(search) {
   try {
-    const response = await ApiClient.get(`/api/v1/customers/search-by-phone-name/search?q=${search}`);
+    const response = await ApiClient.get(`${API}/customers/search-by-phone-name/search?q=${search}`);
     return response;
   } catch (error) {
     throw error;
@@ -25,7 +25,7 @@ export async function searchCustomer(search) {
 
 export async function getAllCustomers() {
   try {
-    const response = await ApiClient.get(`/api/v1/customers/download/all`);
+    const response = await ApiClient.get(`${API}/customers/download/all`);
     return response;
   } catch (error) {
     throw error;

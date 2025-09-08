@@ -1,0 +1,9 @@
+console.log('Cargando agent_auth.middleware.js');
+const { CONFIG } = require("../config");
+console.log('DEBUG: CONFIG en agent_auth.middleware:', CONFIG);
+console.log('DEBUG: CONFIG.AGENT_TOKEN en agent_auth.middleware:', CONFIG.AGENT_TOKEN);
+
+exports.isAgentAuthenticated = (req, res, next) => {
+    const agentToken = req.headers['x-agent-token'];
+
+// ... existing code ...

@@ -129,9 +129,10 @@ router.post(
   getInvoiceIdFromOrderId
 );
 
+// IMPORTANTE: RUTA DE DEBUGGING - DESACTIVAR EN PRODUCCIÓN
 // NUEVA RUTA AGRESIVA - Forzar actualización de órdenes completadas
 router.post(
-  "/force-update-completed",
+  "/force-update-completed", // CAMBIO PRODUCCIÓN - REMOVER ESTA RUTA
   isLoggedIn,
   isAuthenticated,
   isSubscriptionActive,
@@ -144,9 +145,10 @@ router.post(
   forceUpdateCompletedOrders
 );
 
+// IMPORTANTE: RUTA DE DEBUGGING - DESACTIVAR EN PRODUCCIÓN
 // RUTA ULTRA AGRESIVA - Forzar actualización ULTRA de órdenes completadas
 router.post(
-  "/ultra-force-update-completed",
+  "/ultra-force-update-completed", // CAMBIO PRODUCCIÓN - REMOVER ESTA RUTA
   isLoggedIn,
   isAuthenticated,
   isSubscriptionActive,
